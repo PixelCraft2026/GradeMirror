@@ -9,9 +9,9 @@
   <title>High-resolution reference color matching | INRetouch research</title>
   <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="site.css">
-  <link rel="stylesheet" href="research.css?rev=8">
+  <link rel="stylesheet" href="research.css?rev=10">
   <script defer src="site-en.js"></script>
-  <script defer src="research-comparison-en.js?rev=9"></script>
+  <script defer src="research-comparison-en.js?rev=14"></script>
   <link rel="stylesheet" href="pages.css">
   <link rel="alternate" hreflang="zh-CN" href="https://pixelcraft2026.github.io/GradeMirror/">
   <link rel="alternate" hreflang="en" href="https://pixelcraft2026.github.io/GradeMirror/index-en.html">
@@ -102,8 +102,8 @@
     <section class="section research-method-comparison" id="method-comparison" aria-labelledby="method-comparison-title">
       <div class="shell">
         <div class="section-heading">
-          <div><p class="eyebrow">Comparison with earlier methods</p><h2 id="method-comparison-title">Drag to compare the same area</h2></div>
-          <p>Switch methods on the same photo. Look at color and tone in the full image, then switch to a detail to inspect rock faces, building facades, or fur. Each side can show a different method, and the original is available as a texture reference.</p>
+          <div><p class="eyebrow">Compare methods</p><h2 id="method-comparison-title">Drag to compare the same area</h2></div>
+          <p>Switch methods on the same photo. The full view shows color and tone. Matched crops reveal rock, building facades, fur, and the galactic core. The table below updates with the scene.</p>
         </div>
         <div class="method-explorer" data-method-explorer>
           <div class="method-compare-controls" data-controls hidden>
@@ -133,7 +133,7 @@
                 <dl><div><dt>Original INRetouch implementation</dt><dd data-error="author"></dd></div><div><dt>Base model</dt><dd data-error="base"></dd></div><div><dt>Full method</dt><dd data-error="ours"></dd></div></dl>
                 <p>Mean absolute error follows Table 5 and is computed across the image at reference resolution. Lower values indicate a closer color fit. Compare with the original to judge texture.</p>
               </div>
-              <p class="method-compare-scope" data-base-only hidden>This scene shows the saved result from our base model.</p>
+              <p class="method-compare-scope" data-base-only hidden>The result for our method in this scene is from the base model.</p>
             </aside>
           </div>
           <p class="method-compare-error" data-load-error role="status" hidden>The comparison images could not load. Try selecting the scene or method again.</p>
@@ -142,7 +142,25 @@
             <summary>Show all methods for this scene</summary>
             <div class="method-panel-grid" data-method-grid></div>
           </details>
-          <p class="method-compare-scope">The comparisons use the development configurations, including the earlier V-Log adaptation for SA-LUT. POT results and Table 5 MAE are shown for the misty peaks scene only.<a href="paper-status-en.html">See the test conditions and Table 5 <span class="paper-pending">Coming soon</span></a></p>
+          <section class="method-benchmark" data-benchmark hidden aria-labelledby="method-benchmark-title">
+            <h3 id="method-benchmark-title">Comparison metrics</h3>
+            <p data-score-scene></p>
+            <div class="method-scores" role="region" tabindex="0" aria-label="Method comparison metrics">
+              <table aria-label="Method comparison metrics">
+                <thead><tr><th scope="col">Method</th><th scope="col">Mean ΔE76 ↓</th><th scope="col">P95 ΔE76 ↓</th><th scope="col">PSNR (dB) ↑</th><th scope="col">SSIM ↑</th></tr></thead>
+                <tbody data-score-rows></tbody>
+              </table>
+            </div>
+            <p>ΔE76, PSNR, and SSIM measure how closely each result matches the generated reference. Outputs are area-downsampled to the reference size and scored on an 8-bit sRGB grid. Upscaling the reference to the original size would make interpolation, redrawn detail, and shifts part of the score. Rows are sorted by mean ΔE76, with the best reference-fit values in bold.</p>
+            <script type="application/json" id="method-scores">{"ridge":{"base":[2.859945297241211,9.590758323669434,28.172893206139346,0.8164647817611694],"ours":[2.681011438369751,9.167607307434082,28.546548616443662,0.819261908531189],"inretouch":[3.733962059020996,10.91777515411377,27.492035161549673,0.8128803372383118],"inretouch-point":[3.6368987560272217,10.665032386779785,27.562698378082438,0.815054714679718],"sm-lut":[4.5873236656188965,13.116644859313965,25.9944455165817,0.8076972365379333],"bgu":[2.235332727432251,7.5878190994262695,30.11284220217759,0.8539413809776306],"petal":[19.568117141723633,33.084537506103516,14.14280910252344,0.7014332413673401],"bpam":[7.502674102783203,21.003875732421875,22.732821949181567,0.8022397756576538],"lp-curve":[6.626859188079834,20.340564727783203,23.07941170520253,0.8063474297523499],"ms-grad":[3.361631393432617,11.08376407623291,27.132931495114324,0.80447918176651],"sa-lut":[16.28032112121582,31.180139541625977,16.50250573691026,0.7287961840629578],"pot":[10.707491874694824,22.217151641845703,20.197882362020934,0.7057880759239197],"gencolor":[3.9363019466400146,10.563859939575195,27.638211726628587,0.8257402181625366]},"architecture":{"base":[3.8196351528167725,11.675224304199219,26.787864101209774,0.8240014314651489],"inretouch":[4.092701435089111,11.955540657043457,26.62839863163633,0.8277292251586914],"inretouch-point":[4.101190090179443,11.99780559539795,26.39568076560835,0.8237399458885193],"sm-lut":[4.967002868652344,14.134124755859375,24.510056565862403,0.7983356714248657],"bgu":[2.8702964782714844,8.489261627197266,28.87415917999993,0.8415525555610657],"petal":[13.261898040771484,27.58377456665039,17.192349953857338,0.7593864798545837],"bpam":[4.940697193145752,12.675094604492188,25.47831861625464,0.8307605981826782],"lp-curve":[5.99688720703125,16.229799270629883,23.79668486916995,0.8066308498382568],"ms-grad":[6.074344158172607,17.34610939025879,22.64046407751124,0.754535973072052],"sa-lut":[25.71776008605957,71.99478149414062,14.38754658332372,0.6752066016197205],"gencolor":[5.218468189239502,12.894671440124512,25.895084539216732,0.817517876625061]},"cats":{"base":[2.5749547481536865,7.071921348571777,28.658223324304654,0.7382878065109253],"inretouch":[2.799870252609253,7.878314971923828,27.90842226602986,0.7430991530418396],"inretouch-point":[2.796257734298706,8.045219421386719,27.784558505866983,0.7514417171478271],"sm-lut":[6.105409622192383,15.023093223571777,25.478124774894194,0.704306960105896],"bgu":[2.1245243549346924,5.688544273376465,31.06049106637386,0.780386745929718],"petal":[14.8843355178833,32.30284881591797,15.707256021786177,0.6393145322799683],"bpam":[6.50000524520874,15.018354415893555,23.05713183499403,0.7228248715400696],"lp-curve":[7.326883792877197,17.553133010864258,24.15595535573587,0.730557382106781],"ms-grad":[2.8660781383514404,8.904616355895996,28.0772369959099,0.7439766526222229],"sa-lut":[10.706462860107422,26.04538917541504,18.241614820162553,0.6858246326446533],"gencolor":[3.9143741130828857,8.16474437713623,27.933212928542158,0.7539809346199036]},"galaxy":{"base":[3.282193422317505,8.791677474975586,28.21592267108054,0.6755763292312622],"ours":[3.0613183975219727,8.223548889160156,28.524772533730737,0.6789530515670776],"gencolor":[3.813389778137207,9.65775203704834,27.081043799583693,0.6861436367034912],"sm-lut":[4.141005516052246,11.437826156616211,26.87721976308427,0.6776926517486572],"petal":[17.324968338012695,30.198320388793945,14.786546216648775,0.5993692874908447],"sa-lut":[12.254242897033691,27.069217681884766,21.328702532992118,0.6323126554489136],"pot":[9.497565269470215,17.2954158782959,21.346447577299145,0.586654007434845],"inretouch":[3.492272138595581,9.312996864318848,28.183701935340785,0.7017909288406372],"inretouch-point":[3.6328227519989014,9.760796546936035,27.86487934599532,0.7110519409179688],"bgu":[2.5184147357940674,6.704539775848389,30.228299301640966,0.7464830875396729],"bpam":[6.322601318359375,13.352241516113281,23.98248454036452,0.6929547190666199],"lp-curve":[5.984182834625244,16.446557998657227,23.581407709636743,0.6903932690620422],"ms-grad":[3.1709823608398438,8.888212203979492,28.30760296986698,0.7029955387115479]}}</script>
+          </section>
+          <details class="method-panel method-benchmark-notes">
+            <summary>Test setup and coverage</summary>
+            <p>GenColor Fusion uses the authors’ released Stage 2 weights. Each case uses the page’s original photo and same-scene grading reference, with tiled inference at native resolution. The test starts with the supplied reference and ends at the Fusion output.</p>
+            <p>Scoring uses the saved native-resolution JPEG or PNG results. The remaining Milky Way baselines were run with the same implementations and method settings used for the other scenes, using one shared original and reference pair.</p>
+            <p><a href="https://github.com/NTUYWANG103/GenColor#model-checkpoint">Official GenColor implementation and weights ↗</a></p>
+          </details>
+          <p class="method-compare-scope">The methods use their respective evaluation configurations. SA-LUT uses a V-Log adapter. The RGB MAE in the misty peaks sidebar comes from Table 5 of the paper.<a href="paper-status-en.html">See the test conditions and Table 5 <span class="paper-pending">Coming soon</span></a></p>
         </div>
       </div>
     </section>

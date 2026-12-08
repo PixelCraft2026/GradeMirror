@@ -6,6 +6,7 @@ if (explorer) {
     original: "Original",
     ours: "Full method",
     base: "Base model",
+    gencolor: "GenColor Stage 2",
     inretouch: "Original INRetouch implementation",
     "inretouch-point": "INRetouch 1×1",
     "sm-lut": "SM-LUT",
@@ -36,6 +37,12 @@ if (explorer) {
       detailNote: "A cat on the wall among geometric panels. Compare fur, contours, and the relative brightness of the wall panels in black and white.",
       fullNote: "The two cats sit against different wall surfaces in different light. Compare their brightness and the wall tones after conversion to black and white.",
     },
+    galaxy: {
+      name: "Milky Way above a forest", native: [4160, 6240], crop: [1517, 2234, 960],
+      full: [1200, 1800], reference: [1024, 1536],
+      detailNote: "Matched crop of the galactic core. Compare the separation between magenta nebulosity, dark dust lanes, and stars in the shadows.",
+      fullNote: "Compare the treatment of the bright Milky Way, the dark sky, and the warm light near the treeline.",
+    },
   };
 
   const find = selector => explorer.querySelector(selector);
@@ -56,10 +63,13 @@ if (explorer) {
   const grid = find("[data-method-grid]");
   const loadError = find("[data-load-error]");
   const errors = [...explorer.querySelectorAll("[data-error]")];
+  const scores = JSON.parse(find("#method-scores").textContent);
+  const scoreTable = find("[data-benchmark]");
+  const scoreScene = find("[data-score-scene]");
+  const scoreRows = find("[data-score-rows]");
+  const precision = [2, 2, 2, 3];
   const asset = (scene, method, view) => `assets/comparisons/${scene}-${method}-${view}.webp`;
-  const available = (scene, method) => Object.hasOwn(methods, method) && (
-    scene === "ridge" || (method !== "pot" && method !== "ours")
-  );
+  const available = (scene, method) => method === "original" || Object.hasOwn(scores[scene] ?? {}, method);
 
   for (const [id, scene] of Object.entries(scenes)) sceneInput.add(new Option(scene.name, id));
   for (const side of sides) {
@@ -71,6 +81,38 @@ if (explorer) {
   function updateDivider() {
     frame.style.setProperty("--position", `${range.value}%`);
     range.setAttribute("aria-valuetext", `Left image covers ${range.value}%`);
+  }
+
+  function drawScores(sceneId) {
+    const rows = Object.entries(scores[sceneId]).sort((a, b) => a[1][0] - b[1][0]);
+    const best = precision.map((digits, index) => {
+      const values = rows.map(([, scores]) => scores[index]).filter(Number.isFinite);
+      if (!values.length) return null;
+      return (index < 2 ? Math.min(...values) : Math.max(...values)).toFixed(digits);
+    });
+    scoreScene.textContent = `${scenes[sceneId].name} · ${scenes[sceneId].reference.join(" × ")}`;
+    scoreRows.replaceChildren(...rows.map(([name, values]) => {
+      const row = document.createElement("tr");
+      row.toggleAttribute("data-study", name === "base" || name === "ours");
+      const label = document.createElement("th");
+      label.scope = "row";
+      label.textContent = methods[name];
+      row.append(label);
+      values.forEach((value, index) => {
+        const cell = document.createElement("td");
+        const shown = value === null ? "—" : value.toFixed(precision[index]);
+        if (shown === best[index]) {
+          const emphasis = document.createElement("strong");
+          emphasis.textContent = shown;
+          cell.append(emphasis);
+        } else {
+          cell.textContent = shown;
+        }
+        row.append(cell);
+      });
+      return row;
+    }));
+    scoreTable.hidden = false;
   }
 
   let panelView = "";
@@ -101,7 +143,7 @@ if (explorer) {
   async function update() {
     const request = ++updateId;
     const sceneId = sceneInput.value;
-    const defaults = ["inretouch", sceneId === "ridge" ? "ours" : "base"];
+    const defaults = [available(sceneId, "inretouch") ? "inretouch" : "gencolor", available(sceneId, "ours") ? "ours" : "base"];
     sides.forEach((side, index) => {
       for (const option of side.select.options) option.hidden = option.disabled = !available(sceneId, option.value);
       if (!available(sceneId, side.select.value)) side.select.value = defaults[index];
@@ -152,11 +194,15 @@ if (explorer) {
     find("[data-reference-size]").textContent = scene.reference.join(" × ");
     find("[data-scene-caption]").textContent = detail ? scene.detailNote : scene.fullNote;
     find("[data-metrics]").hidden = !scene.errors;
-    find("[data-base-only]").hidden = Boolean(scene.errors);
+    find("[data-base-only]").hidden = available(sceneId, "ours");
     if (scene.errors) errors.forEach((cell, index) => { cell.textContent = scene.errors[index]; });
     frame.removeAttribute("aria-busy");
     currentView = [sceneId, view, dimensions];
     drawPanel(...currentView);
+    if (scoreTable.hidden || scoreTable.dataset.scene !== sceneId) {
+      drawScores(sceneId);
+      scoreTable.dataset.scene = sceneId;
+    }
   }
 
   for (const select of [sceneInput, viewInput, ...sides.map(side => side.select)]) {

@@ -82,6 +82,14 @@
 .method-panel-grid figcaption { padding-top: 4px; color: var(--muted); font-size: .74rem; }
 .method-compare-scope { margin-top: 12px; }
 .method-compare-scope a { display: inline-block; margin-left: .55em; color: var(--copper); font-weight: 700; }
+.method-benchmark { margin-block: 22px; }
+.method-benchmark > p, .method-benchmark-notes > p { margin-block: 9px; color: var(--muted); font-size: .86rem; }
+.method-scores { overflow-x: auto; }
+.method-scores table { width: 100%; min-width: 480px; border-collapse: collapse; font-size: .84rem; }
+.method-scores :is(th, td) { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: left; }
+.method-scores td { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.method-scores td strong { color: var(--copper); }
+.method-scores tr[data-study] { background: #ffffff91; }
 
 .research-home .research-showcase { border-top: 1px solid var(--line); }
 .research-showcase h2 { text-wrap: balance; }
