@@ -9,6 +9,7 @@ from ..cpu_replay import api, runtime
 from ..cpu_replay.contract import BACKEND, binding, digest, need
 from ..cpu_recipe.generated import complete
 from ..gm004a_operations import OperationStore
+from ..image_limits import pair_aspect_matches
 from ..store import locked
 from ..winproc import current_identity, identity_key
 from . import contract as k
@@ -91,8 +92,9 @@ def request(operation, source, reference, directory, key, *, display_reference=N
     source, reference = photos[0], photos[1] if len(photos) == 2 else None
     headers = dict(source=k.header(source), reference=k.header(reference) if reference else None)
     if reference:
-        need(headers["source"]["training_grid"] == headers["reference"]["training_grid"],
-             "PAIR_ASPECT_RATIO_MISMATCH", "原图与参考图需要相同的训练网格。")
+        need(pair_aspect_matches((source["width"], source["height"]),
+                                 (reference["width"], reference["height"])),
+             "PAIR_ASPECT_RATIO_MISMATCH", "请使用同一张照片、相同构图比例的参考图。")
         need(not os.path.lexists(directory), "PREVIEW_RECIPE_ALREADY_EXISTS", str(directory))
     from ..engine.profiles import get_profile, R0, settings_for
     r0 = get_profile(R0)

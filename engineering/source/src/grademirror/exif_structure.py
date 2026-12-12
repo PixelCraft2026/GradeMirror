@@ -56,7 +56,9 @@ def tiff_layout(graph, *, allow_rgb8=True, single_output=False):
  from .export_thumbnail import IMAGE_TAGS
  from .image_limits import check_geometry
  need(not any(r['ifd'].startswith('IFD0/Next/Next') for r in graph.rows),'TIFF_UNDECLARED_PAGES')
- need(not any(r['tag']==330 for r in graph.rows),'TIFF_UNDECLARED_SUBIFDS')
+ from .hdr_container import tiff_gain
+ has_gain=tiff_gain(graph)
+ need(not (single_output and has_gain),'TIFF_OUTPUT_GAIN_UNEXPECTED')
  headers=[];profile=None;metadata_tail=False
  for index,path in enumerate(('IFD0','IFD0/Next')):
   rows=[r for r in graph.rows if r['ifd']==path]

@@ -1,4 +1,4 @@
-GradeMirror 0.1.0-preview.48
+GradeMirror 0.1.1
 Copyright PixelCraft2026.
 
 The project-owned code and documented own build procedures are licensed
@@ -9,3 +9,6 @@ misrepresent its origin or imply official endorsement. Charging is permitted
 under the license. The official project intends its own download to be free.
 
 See SOURCE-LICENSE-SCOPE.json and THIRD-PARTY.txt for the corresponding material.
+
+GMNet by qtlark and contributors (MIT), revision 59db6aac16f8fa7071a9447e357d9e7316ce0f8c.
+Network and G_realworld.pth: https://github.com/qtlark/GMNet . License: models/gmnet/LICENSE in the Windows package.

@@ -85,11 +85,11 @@ def fit(payload):
             before, after = np.ascontiguousarray(source), np.ascontiguousarray(reference)
             geometry = dict(synthetic=True, training_hw=list(source.shape[:2]))
         else:
-            # Exactly the original normalize-before-INTER_AREA helper; no Q8.
+            grid = adapter.fit_training_grid(source, reference)
             _application_start(c,'normalize_source')
-            before, sg = adapter.downscale_native(source, 512)
+            before, sg = adapter.downscale_native(source, training_hw=grid)
             _application_start(c,'normalize_reference')
-            after, rg = adapter.downscale_native(reference, 512)
+            after, rg = adapter.downscale_native(reference, training_hw=grid)
             need(before.shape == after.shape, 'FIRST_FIT_TRAINING_GRID_MISMATCH')
             geometry = dict(source=sg, reference=rg)
         need(before.dtype == after.dtype == np.float32 and before.shape == after.shape and

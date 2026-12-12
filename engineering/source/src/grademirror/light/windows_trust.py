@@ -11,6 +11,70 @@ from ..cpu_replay.contract import need
 STREAM_BYTES = 0
 K = None
 
+# Reference from two signed Nahimic APO components in the Microsoft Update
+# Catalog. A publisher match is a diagnostic hint, never approval of a DLL.
+_AVOLUTE_CERT = '7cbceb453157c3ea3efcbbe2331e7d1afbe99c7f5dd14451d3fabab99d269ee4'
+
+
+def _file_version(path, system):
+    """Read fixed version metadata without executing the inspected module."""
+    lib = C.WinDLL(str(system / 'version.dll'), use_last_error=True)
+    lib.GetFileVersionInfoSizeW.argtypes = [W.LPCWSTR, C.POINTER(W.DWORD)]
+    lib.GetFileVersionInfoW.argtypes = [W.LPCWSTR, W.DWORD, W.DWORD, C.c_void_p]
+    lib.VerQueryValueW.argtypes = [C.c_void_p, W.LPCWSTR, C.POINTER(C.c_void_p), C.POINTER(W.UINT)]
+    n = lib.GetFileVersionInfoSizeW(str(path), None)
+    if not 0 < n <= 1024**2:
+        return None
+    data = C.create_string_buffer(n)
+    ptr, size = C.c_void_p(), W.UINT()
+    if (lib.GetFileVersionInfoW(str(path), 0, n, data)
+            and lib.VerQueryValueW(data, '\\', C.byref(ptr), C.byref(size))
+            and ptr.value and size.value >= 16):
+        info = C.cast(ptr, C.POINTER(W.DWORD))
+        if info[0] == 0xFEEF04BD:
+            return f'{info[2] >> 16}.{info[2] & 65535}.{info[3] >> 16}.{info[3] & 65535}'
+    return None
+
+
+def _audio_location(windows):
+    return Path(windows.anchor) / 'ProgramData/A-Volute/A-Volute.Nahimic/Modules/Scheduled/x64/AudioDevProps2.dll'
+
+
+def audio_observation(path, windows):
+    """Collect bounded local evidence for the reported x64 path, never grant trust."""
+    import msvcrt
+    from ..common import reject_reparse
+    expected = _audio_location(windows)
+    if path != expected:
+        return None
+    result = dict(component='NAHIMIC_AUDIO', inspection='UNAVAILABLE')
+    try:
+        reject_reparse(path)
+        if path.resolve(strict=True) != expected:
+            return None
+        with path.open('rb') as stream:
+            before = os.fstat(stream.fileno())
+            if not 0 < before.st_size <= 32 * 1024**2:
+                return result
+            digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+            facts = dict(module_sha256=digest, module_bytes=before.st_size,
+                         module_version=_file_version(path, windows/'System32'))
+            stream.seek(0)
+            row = signatures(path, msvcrt.get_osfhandle(stream.fileno()))
+            cert = row['embedded_signer'].get('certificate_sha256')
+            facts.update(embedded_trust=row['embedded']['status'], signer_sha256=cert,
+                         publisher_hint='A_VOLUTE_SAS' if cert == _AVOLUTE_CERT else 'UNCONFIRMED',
+                         catalog_trust=next((c['trust']['status'] for c in row['catalog']), 'UNKNOWN'))
+            reject_reparse(path)
+            after = path.stat()
+            if (not os.path.samestat(before, after) or before.st_size != after.st_size
+                    or before.st_mtime_ns != after.st_mtime_ns):
+                return dict(result, inspection='FILE_CHANGED')
+            return dict(result, inspection='OBSERVED', **facts)
+    except Exception:
+        # A failed observation must neither mask nor relax the original refusal.
+        return result
+
 
 class GUID(C.Structure):
     _fields_ = [('d1', W.DWORD), ('d2', W.WORD), ('d3', W.WORD), ('d4', C.c_ubyte * 8)]

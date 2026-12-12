@@ -7,7 +7,7 @@ ROOT=Path(__file__).resolve().parents[3]
 R0_MATH=['engine/independent_r0/'+n for n in ('profile.py','core.py','color_lab.py','tensor_ops.py','_initialization.py','_sampling.py','m05_lab.py','mapping_penalty.py')]
 FINE_MATH=['engine/independent_r0_p3_lld10/'+n for n in ('area.py','p3_solver.py')]+['engine/cpu_postprocess/core.py','engine/cpu_postprocess/geometry.py']
 CODEC_MATH=['engine/group15_codec.py','export_pixels.py']
-BUILD_EXTRA=['cli.py','__main__.py','__init__.py','common.py','store.py','winproc.py','gm003_ipc.py','gm004a_operations.py','fine_ipc.py','fine_resources.py','fine_contract.py','engine/profiles.py','engine/independent_r0/adapter.py','engine/cpu_r0_fit/optimizer_policy.py','engine/cpu_r0_render/executor.py']
+BUILD_EXTRA=['cli.py','__main__.py','__init__.py','common.py','store.py','winproc.py','gm003_ipc.py','gm004a_operations.py','fine_ipc.py','fine_resources.py','fine_contract.py','image_limits.py','engine/profiles.py','engine/independent_r0/adapter.py','engine/cpu_r0_fit/optimizer_policy.py','engine/cpu_r0_render/executor.py']
 def closure(names):
     return [dict(path='grademirror/'+name,sha256=file_record(ROOT/'src/grademirror'/name)['sha256'])for name in sorted(set(names))]
 def math_closure(mode):

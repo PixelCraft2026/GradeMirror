@@ -31,7 +31,7 @@ if (__name__ == '__main__' and len(sys.argv) == 2 and not sys.argv[1].startswith
         strict_load(Path(sys.argv[1]) / 'session-spec.json').get('backend_id') == 'r0-cpu-portable-v1'):
     from grademirror.cpu_replay.host import main as portable_host
     raise SystemExit(portable_host(Path(sys.argv[1])))
-from grademirror.engine import group15_codec as codec
+from grademirror.engine import photo_codec as codec
 
 
 def _sha_array(array):
@@ -528,8 +528,13 @@ class Host:
                 raise ValueError("EXPORT_FORMAT_OR_ICC_UNSUPPORTED")
             source_format = {"TIFF": "tiff", "JPEG": "jpeg", "PNG": "png",
                              "WEBP": "webp", "BMP": "bmp"}.get(self.source_info.get("format"))
-            if self.spec["mode"] in {"development_pair", "group15"} and source_format is not None and (export.get("format") != source_format or
-                    export.get("bit_depth") != self.source_info["bits"]):
+            from grademirror.export_options import resolve, derived
+            encoding = export.get("encoding")
+            if semantics.get("encoding") != encoding:
+                raise ValueError("EXPORT_ENCODING_BINDING")
+            hdr = bool(self.source_info.get("hdr_gain_map"))
+            if source_format and self.spec["mode"] in {"development_pair", "group15"} and (
+                    export["format"], export["bit_depth"]) != resolve(source_format,self.source_info["bits"],encoding,hdr=hdr)[:2]:
                 raise ValueError("EXPORT_SOURCE_FORMAT_MISMATCH")
             if self.spec["mode"] == "synthetic" and (
                     export.get("format"), export.get("bit_depth")) not in {("tiff", 16), ("jpeg", 8)}:
@@ -553,7 +558,12 @@ class Host:
             active_path=self.session_dir/'active-operation.json'
             active=strict_load(active_path)if active_path.is_file()else{}
             deadline=min(operation_spec.get('operation_deadline_at',float('inf')),active.get('deadline_wall',time.time()+self.spec.get('operation_seconds',120)))
-            if getattr(self,'hybrid',None) is not None:deadline=min(deadline,time.time()+300)
+            if encoding and encoding["range"] == "hdr":
+                # The resident owner reads this same wall deadline while the worker runs.
+                deadline = min(operation_spec["operation_deadline_at"], time.time()+1200)
+                atomic_json(active_path,dict(active,deadline_wall=deadline))
+            elif getattr(self,'hybrid',None) is not None:
+                deadline=min(deadline,time.time()+300)
             def check_export():
                 if (operation/'cancel.signal').exists():raise InterruptedError('CANCELLED')
                 if time.time()>=deadline:raise TimeoutError('EXPORT_DEADLINE')
@@ -573,7 +583,8 @@ class Host:
             export["source_path"] = self.spec["source_path"]
             from grademirror.export_metadata import policy_for_export_key
             prior_request = existing["request"] if existing is not None else None
-            export.update(policy_for_export_key(export["source_path"], export["source_sha256"],
+            if not (encoding and derived(source_format, export["format"], hdr)):
+                export.update(policy_for_export_key(export["source_path"], export["source_sha256"],
                                                 prior=prior_request, requested=export.get("metadata_policy_id")))
             def writer(temp, req):
                 nonlocal quantized
@@ -590,7 +601,11 @@ class Host:
                     with open(self.spec['source_path'],'rb') as source_header:source_endian=source_header.read(2)
                     codec.write_tiff(temp, quantized, self.source_info["icc_bytes"], byteorder='>' if source_endian==b'MM' else '<')
                 elif req["format"] == "jpeg":
-                    codec.write_jpg(temp, quantized, self.source_info["icc_bytes"])
+                    if encoding and encoding["range"] == "hdr":
+                        from grademirror.hdr_export import write
+                        write(temp, quantized, self.source_info["icc_bytes"], encoding["quality"], self.spec["source_path"], check_export)
+                    else:
+                        codec.write_jpg(temp, quantized, self.source_info["icc_bytes"], quality=(encoding or {}).get("quality",100))
                 else:
                     codec.write_common(temp, quantized, req["format"], self.source_info["icc_bytes"])
                 self._export_event('encode_after')
@@ -607,10 +622,13 @@ class Host:
                         {"request_key": req["request_key"], "readback_count": 1, "receipt": receipt})
                     pixel_hash = receipt["pixel_sha256"]
                 elif req["format"] == "jpeg":
+                    if encoding and encoding["range"] == "hdr":
+                        from grademirror.hdr_container import verify_gain
+                        verify_gain(temp, (req["width"],req["height"]))
                     if getattr(self,'hybrid',None) is not None:
                         self.hybrid.io('native-readback',native_export_full_readbacks=1)
                         before=codec._identity(temp)
-                        decoded=codec._read_development(temp,dict(format='JPEG',bits=8,height=self.source.shape[0],width=self.source.shape[1]))
+                        decoded=codec._read_development(temp,dict(format='JPEG',bits=8,height=self.source.shape[0],width=self.source.shape[1],hdr_gain_map=bool(encoding and encoding['range']=='hdr')))
                         maximum=0
                         for row in range(0,len(decoded),64):
                             maximum=max(maximum,int(self.np.max(self.np.abs(decoded[row:row+64].astype(self.np.int16)-quantized[row:row+64].astype(self.np.int16)))))

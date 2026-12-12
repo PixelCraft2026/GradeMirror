@@ -1,4 +1,4 @@
-GradeMirror 0.1.0-preview.50
+GradeMirror 0.1.1
 Unpack this entire source kit into a clean writable folder. Do not run out of a previous build directory.
 
 Use the bundled source-fetch.py separately with dependency-lock.json, exiftool-lock.json, and

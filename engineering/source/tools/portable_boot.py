@@ -105,7 +105,7 @@ def main():
         sys.argv.insert(1, "desktop")
     elif command == "GradeMirror-CLI.exe":
         sys.argv.insert(1, "cli")
-    elif in_workers and sys.argv[1:2] not in (["worker"], ["probe"]):
+    elif in_workers and sys.argv[1:2] not in (["worker"], ["probe"]) and not (role == "cpu" and sys.argv[1:2] == ["hdr-gain"]):
         raise SystemExit(2)
 
     from tools.gm066_entry import main as entry

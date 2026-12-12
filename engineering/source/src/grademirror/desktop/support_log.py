@@ -45,13 +45,14 @@ _BOOLEANS = frozenset("""
     complete identity_complete job_membership_complete rss_complete allowed waiting
     actual_wait actual_host_handle_wait actual_worker_handle_wait tree_empty owned_tree_empty
     cannot_reopen prior_live_sample_unresolved member job_member rss_sample_complete can_choose_cpu
+    input_desktop desktop_matched
 """.split())
 _CONTAINERS = frozenset("""
     measurement snapshot sample required resources processes identity owner host launcher worker
     shortages candidates selection admission member_snapshots known_identities mappings
     physical product stages plan result resource_plan device device_state peak per_process
     source reference counts resource_shadow predicted_usage uncertainty_upper safety_margin
-    required_additional capacity_limit applied_credit failure rejected_modules
+    required_additional capacity_limit applied_credit failure rejected_modules module_observations
 """.split())
 _RECEIPTS = (
     "status.json", "events.jsonl", "fit-failure.json", "preview-failure-cleanup.json",
@@ -67,7 +68,7 @@ _RECEIPTS = (
     "dynamic-LLF-O-vram.json", "dynamic-LLF-O-host.json", "dynamic-LLF-P-vram.json", "dynamic-LLF-P-host.json",
     "dynamic-gpu-compose.json", "dynamic-cpu-p3-prepare.json", "dynamic-cpu-fine.json",
     "dynamic-cpu_inner_admission.json", "dynamic-mixed-cpu-handoff.json",
-    "light-entry-error.json", "r0-role-stage.json", "solver-cleanup.json",
+    "light-entry-error.json", "gpu-desktop.json", "r0-role-stage.json", "solver-cleanup.json",
 )
 _LEAVES = ("session", "session/host", "session/R0", "session/P3", "session/P3/solver", "session/CPU")
 
@@ -76,6 +77,33 @@ def _project(value, field="", depth=0):
     """Keep structured identifiers and measurements. Free-form strings are excluded."""
     if depth > 10:
         return None
+    if field == "desktop_state":
+        return value if value in ("ISOLATED", "STANDARD", "MISMATCH", "UNVERIFIED") else None
+    if field == "module_observations":
+        # Never include a path, free-form certificate subject or arbitrary
+        # version string in a support export.
+        rows = []
+        for row in value[:1] if isinstance(value, list) else ():
+            if not isinstance(row, dict) or row.get("component") != "NAHIMIC_AUDIO":
+                continue
+            safe = {"component": "NAHIMIC_AUDIO"}
+            for key, allowed in {
+                "inspection": ("OBSERVED","UNAVAILABLE","FILE_CHANGED"),
+                "embedded_trust": ("OFFLINE_TRUST_PASS","OFFLINE_TRUST_NOT_ESTABLISHED"),
+                "catalog_trust": ("OFFLINE_TRUST_PASS","OFFLINE_TRUST_NOT_ESTABLISHED","UNKNOWN"),
+                "publisher_hint": ("A_VOLUTE_SAS","UNCONFIRMED"),
+            }.items():
+                if row.get(key) in allowed:
+                    safe[key] = row[key]
+            for key in ("module_sha256", "signer_sha256"):
+                if isinstance(row.get(key), str) and re.fullmatch("[a-f0-9]{64}", row[key]):
+                    safe[key] = row[key]
+            if isinstance(row.get("module_version"), str) and re.fullmatch(r"[0-9]{1,5}(?:\.[0-9]{1,5}){3}", row["module_version"]):
+                safe["module_version"] = row["module_version"]
+            if type(row.get("module_bytes")) is int and 0 < row["module_bytes"] <= 32 * 1024**2:
+                safe["module_bytes"] = row["module_bytes"]
+            rows.append(safe)
+        return rows or None
     if isinstance(value, dict) and (not field or field in _CONTAINERS):
         result = {}
         for key, item in islice(value.items(), 160):
@@ -204,6 +232,10 @@ def write_support_log(destination, root, *, store, receipt, events, version, edi
     for event in [row for row in events if row.get("event") in ("error", "light_resource_choice")][-16:]:
         if event.get("failure") or event.get("shortages"):
             errors.append(dict(origin="desktop", **_project(event)))
+    for event in reversed(events):
+        if event.get("event") == "light_runtime_checked" and event.get("module_observations"):
+            entries["desktop/extensions.json"] = [_project(event)]
+            break
     skipped = []
     remaining = 4 * 1024 * 1024
 

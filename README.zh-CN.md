@@ -10,7 +10,7 @@ GradeMirror 是一款在 Windows 本地运行的参考仿色工具。导入原�
 
 于是我开发出了GradeMirror， 实现了一套将生图模型的调色迁移至原片的算法，让摄影师们得以在几乎不损失原片分辨率与纹理细节的情况下，将生图模型的强大调色能力应用在他们的照片上。
 
-**v0.1.0 首次预览版** · Windows x64 · 免费下载 · 程序内版本 `0.1.0-preview.50`
+**v0.1.1** · Windows x64 · 免费下载 · 程序内版本 `0.1.1`
 
 [下载与启动](#下载与启动) · [快速上手](#第一次仿色) · [快速与精细](#快速与精细) · [格式与设备](#格式与设备) · [研究与算法](#研究与算法) · [源码、许可与反馈](#源码许可与反馈) · [支持 GradeMirror](#支持-grademirror)
 
@@ -38,14 +38,14 @@ GradeMirror 是一款在 Windows 本地运行的参考仿色工具。导入原�
 
 ## 下载与启动
 
-v0.1.0 目前处于发布准备阶段。下列地址为正式发布后使用的下载入口。
+请按设备选择便携版。
 
 | 设备 | 下载 | 启动 |
 |---|---|---|
-| CPU | [CPU 便携版](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.0/GradeMirror-0.1.0-Windows-CPU.zip) | 全部解压，在 `GradeMirror-CPU` 内启动 `GradeMirror.exe`。 |
-| 兼容 NVIDIA 显卡 | [GPU 第 1 包](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.0/GradeMirror-0.1.0-Windows-GPU-1.zip) ＋ [GPU 第 2 包](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.0/GradeMirror-0.1.0-Windows-GPU-2.zip) | 两包分别全部解压到同一个上级目录，再从合成的 `GradeMirror-GPU` 文件夹启动。 |
+| CPU | [CPU 便携版](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Windows-CPU.zip) | 全部解压，在 `GradeMirror-CPU` 内启动 `GradeMirror.exe`。 |
+| 兼容 NVIDIA 显卡 | [GPU 第 1 包](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Windows-GPU-1.zip) ＋ [GPU 第 2 包](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Windows-GPU-2.zip) | 两包分别全部解压到同一个上级目录，再从合成的 `GradeMirror-GPU` 文件夹启动。 |
 
-两版均随附运行环境，解压后即可启动。GPU 版还需要兼容的 NVIDIA 驱动。下载前请查看适用的组件约定。[下载指南](docs/DOWNLOAD.md) · [发布说明与 SHA-256](docs/RELEASE-v0.1.0.md) · [Microsoft 组件约定](docs/MSVC-RECIPIENT-TERMS.md) · [NVIDIA 组件约定](docs/NVIDIA-RECIPIENT-TERMS.md)
+两版均随附运行环境，解压后即可启动。GPU 版还需要兼容的 NVIDIA 驱动。下载前请查看适用的组件约定。[下载指南](docs/DOWNLOAD.md) · [发布说明与 SHA-256](docs/RELEASE-v0.1.1.md) · [Microsoft 组件约定](docs/MSVC-RECIPIENT-TERMS.md) · [NVIDIA 组件约定](docs/NVIDIA-RECIPIENT-TERMS.md)
 
 ### CPU 版和 GPU 版怎么选
 
@@ -66,7 +66,7 @@ v0.1.0 目前处于发布准备阶段。下列地址为正式发布后使用的�
 
 1. 把两张图分别拖入「原图」和「调色参考」，选择「快速」开始。
 2. 先在全图视图看岩壁与雾气的冷暖，再切到 1:1 联动查看同一处山脊、岩面纹理和过渡。按需要调整仿色强度。如果局部色差还需要校正，可在兼容的快速工程上继续精细处理。
-3. 按原片的尺寸、格式和位深另存。保留 `.grademirror` 工程，之后可使用配方恢复结果。
+3. 选择导出格式，按原片尺寸另存。保存位置默认为原片所在文件夹。保留 `.grademirror` 工程，之后可使用配方恢复结果。
 
 ![GradeMirror preview.50 工作台示意，左侧为雾中岩峰原片，右侧为同景调色参考](docs/images/workbench-preview50-zh_CN.png)
 
@@ -91,8 +91,9 @@ v0.1.0 目前处于发布准备阶段。下列地址为正式发布后使用的�
 | PNG、TIFF | 8 位或 16 位 RGB |
 
 - **色彩管理**　使用 sRGB，未标记的 RGB 图像按 sRGB 解释。Adobe RGB、Display P3 等请先转换到 sRGB；带透明通道的图请先转换为不透明 RGB。RAW 请先显影，建议导出 sRGB TIFF16。
-- **交付规格**　按原片的像素尺寸、格式和位深输出。导出文件以处理后的画面为主图，ICC 和摄影 EXIF 的保留范围因格式与原文件而异。对元数据有要求时，建议在交付前读回一张结果核对。
-- **大图处理**　输入尺寸检查的像素上限是 2.1 亿，实际能否运行取决于画面尺寸、模式、RAM、Windows 可提交内存和空闲显存。早期开发版本 preview.26 曾在 Windows 10 和 RTX 3070 Ti 8 GB 上，复用保存的参数与局部校正系数，完成富士 102 MP TIFF16（11648 × 8736）的原尺寸渲染、导出和读回。preview.50 在 Windows 11 build 26200 已验证两种便携版使用 CPU 完成小图快速仿色，原生 CUDA 路线仍待验证。
+- **导出**　保留原片像素尺寸。可选原格式或 JPEG，JPEG 质量可设为 1–100。转换格式或生成 HDR 衍生文件时，保留现有 sRGB ICC，不复制原容器的 EXIF。交付前请核对所需元数据。
+- **HDR**　检测到受支持的带 Adobe 增益图的 sRGB JPEG 或带三通道 ISO 增益图的 sRGB TIFF 时，默认走 HDR 路径。在兼容显示器上开启 Windows HDR 即可预览高光。可导出 Ultra HDR JPEG，也可选择 SDR。不带增益图的 16 位 TIFF 按 SDR 处理。
+- **大图处理**　输入尺寸检查的像素上限是 2.1 亿，实际能否运行取决于画面尺寸、模式、RAM、Windows 可提交内存和空闲显存。早期开发版本 preview.26 曾在 Windows 10 和 RTX 3070 Ti 8 GB 上，复用保存的参数与局部校正系数，完成富士 102 MP TIFF16（11648 × 8736）的原尺寸渲染、导出和读回。上一版 preview.50 在 Windows 11 build 26200 已验证两种便携版使用 CPU 完成小图快速仿色，原生 CUDA 路线仍待验证。
 
 安装包决定程序随附哪些运行库，**计算路线**决定每次任务怎样执行。CPU 可承担快速和精细。Auto 优先使用通过检查的 NVIDIA 路线。显存或主机资源不足时，程序会提示检查资源，并在条件允许时提供 CPU 选项。受支持的精细任务还可显式选择 Hybrid，由 NVIDIA 执行模型渲染、CPU 完成精细后处理。已保存配方的恢复也需要匹配兼容路线。
 
@@ -136,7 +137,7 @@ v0.1.0 目前处于发布准备阶段。下列地址为正式发布后使用的�
 ## 源码、许可与反馈
 
 > [!IMPORTANT]
-> GradeMirror 是一个处于预览阶段的开放项目，行为和接口可能随着开发发生变化。
+> GradeMirror 是一个开放项目，行为和接口可能随着开发发生变化。
 >
 > 如果项目对你有帮助，欢迎在分享基于它的作品时注明 GradeMirror，在学术工作中引用本仓库，或为仓库点星并分享使用体验。
 >
@@ -148,7 +149,7 @@ v0.1.0 目前处于发布准备阶段。下列地址为正式发布后使用的�
 >
 > 以上是重点说明，完整条件以 [AGPL 许可原文](LICENSE)为准。如需 AGPL 以外的许可条件，可通过 Issue 联系项目所有者，商议其有权另行授权的部分。第三方组件和品牌素材分别适用其许可或使用条件；详见 [NOTICE](NOTICE) 和[第三方材料](docs/THIRD-PARTY.md)。
 
-应用源码位于 [`engineering/source/src/grademirror/`](engineering/source/src/grademirror/)。[构建说明](docs/BUILD.md) 列出锁定的依赖和打包入口。计划提供的 [完整源码与第三方材料 ZIP](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.0/GradeMirror-0.1.0-Source-and-ThirdParty.zip) 包含对应工程、第三方源码归档、通知及 Qt 库构建指引。
+应用源码位于 [`engineering/source/src/grademirror/`](engineering/source/src/grademirror/)。[构建说明](docs/BUILD.md) 列出锁定的依赖和打包入口。[完整源码与第三方材料 ZIP](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Source-and-ThirdParty.zip) 包含对应工程、第三方源码归档、通知及 Qt 库构建指引。
 
 
 反馈问题时，请附程序版本、CPU/GPU 版型、Windows 版本及复现步骤。可从「帮助」导出诊断日志，分享前请移除私人路径或照片。[GitHub Issues](https://github.com/PixelCraft2026/GradeMirror/issues)

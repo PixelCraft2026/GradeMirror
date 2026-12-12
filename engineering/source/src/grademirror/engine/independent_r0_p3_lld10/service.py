@@ -57,7 +57,9 @@ def run_fine(run,mode,spec,session,*,fetch,put_y,gpu_preflight,progress):
             reference,reference_identity,reference_info=measure('fetch_reference',lambda:fetch(session,'FETCH_REFERENCE',None,None))
             observation.track('reference',reference)
             def prepare():
-                before,sg=r0.downscale_native(source);after,rg=r0.downscale_native(reference)
+                grid = r0.fit_training_grid(source, reference)
+                before, sg = r0.downscale_native(source, training_hw=grid)
+                after, rg = r0.downscale_native(reference, training_hw=grid)
                 color={'color_policy_id':'untagged-assume-srgb-user-20261017','source':{'interpretation':source_info['color']['interpretation'],'icc_sha256':source_info['color']['icc_sha256'],'file_sha256':source_identity['file_sha256']},'reference':{'interpretation':reference_info['color']['interpretation'],'marker':'present'if reference_info['color']['icc_present']or reference_info['color']['srgb_present']else'absent','file_sha256':reference_identity['file_sha256']}}
                 return r0.prepared_pair(before,after,source_sha256=source_identity['file_sha256'],reference_sha256=reference_identity['file_sha256'],color_declaration='gamma-encoded-sRGB-float32',resize_geometry={'source':sg,'reference':rg},source_identity=source_identity,reference_identity=reference_identity,color_policy=color,io_runtime=spec['io_runtime'])
             seed=spec.get('refinement_seed')

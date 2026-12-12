@@ -246,13 +246,15 @@ class EngineBackend:
                                       superseded=superseded)
 
     def export(self, store: Path, job: str, attempt: str, binding: dict,
-               destination: Path, alpha: float, key: str):
+               destination: Path, alpha: float, key: str, options=None):
         operation, _ = OperationStore(store).path(job, attempt)
         source_info = strict_load(operation / "session" / "source-decode.json")["info"]
         fmt = {"TIFF": "tiff", "JPEG": "jpeg", "PNG": "png",
                "WEBP": "webp", "BMP": "bmp"}.get(source_info.get("format"), "tiff")
+        from ..export_options import resolve
+        fmt, bits, _ = resolve(fmt, source_info.get("bits",16), options, hdr=bool(source_info.get("hdr_gain_map")))
         return gm004a_api.export(store, job, attempt, binding, destination,
-            alpha=alpha, format=fmt, bit_depth=source_info.get("bits", 16),
+            alpha=alpha, format=fmt, bit_depth=bits, encoding=options,
             icc_policy="preserve_source", request_key=key,
             export_root=destination.parent)
 

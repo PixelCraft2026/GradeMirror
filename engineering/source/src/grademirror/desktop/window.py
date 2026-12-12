@@ -18,10 +18,10 @@ from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, Qt, QTimer, Signal, QPointF, QRectF, QSize, QSignalBlocker
+from PySide6.QtCore import QEvent, Qt, QTimer, Signal, QPointF, QRectF, QSize
 from PySide6.QtGui import QColor, QColorSpace, QImage, QPixmap, QPainter
 from PySide6.QtWidgets import (
-    QFileDialog, QFrame, QLabel, QMainWindow, QVBoxLayout, QSizePolicy,
+    QApplication, QFileDialog, QFrame, QHBoxLayout, QLabel, QMainWindow, QVBoxLayout, QSizePolicy,
 )
 
 from .backend import EngineBackend
@@ -70,7 +70,7 @@ class PhotoPane(QFrame):
     panFinished = Signal()
     viewportResized = Signal()
 
-    def __init__(self, title: str, detail: str, *, drop_suffixes=()):
+    def __init__(self, title: str, detail: str, *, drop_suffixes=(), prompt=None):
         super().__init__()
         self.setObjectName("pane")
         layout = QVBoxLayout(self)
@@ -90,7 +90,8 @@ class PhotoPane(QFrame):
         self.pan_enabled = False
         self._drag_origin = None
         self._dragged = False
-        self.photo = text_widget(PhotoCanvas, tr("＋\n\n点击选择照片\n或将图片拖入这里"), self)
+        self.prompt = prompt or tr("等待仿色结果")
+        self.photo = text_widget(PhotoCanvas, self.prompt, self)
         self.photo.setObjectName("photo")
         self.photo.setAlignment(Qt.AlignCenter)
         self.photo.setWordWrap(True)
@@ -103,9 +104,17 @@ class PhotoPane(QFrame):
         self.detail.setTextInteractionFlags(Qt.TextSelectableByMouse)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(8)
-        layout.addWidget(title_label)
+        header = QHBoxLayout()
+        header.setSpacing(8)
+        title_label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        title_label.setTextFormat(Qt.PlainText)
+        self.detail.setWordWrap(False)
+        self.detail.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        self.detail.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Preferred)
+        header.addWidget(title_label, 1)
+        header.addWidget(self.detail)
+        layout.addLayout(header)
         layout.addWidget(self.photo, 1)
-        layout.addWidget(self.detail)
         self._image = None
         self._native = False
         self.drop_suffixes = frozenset(drop_suffixes)
@@ -125,8 +134,8 @@ class PhotoPane(QFrame):
     def eventFilter(self, watched, event):
         if watched is self.photo:
             if event.type() == QEvent.Resize:
-                self._draw()
                 self.viewportResized.emit()
+                self._draw()
             if (event.type() == QEvent.MouseButtonPress and event.button() == Qt.LeftButton
                     and self.pan_enabled and self._native):
                 self._drag_origin = event.position()
@@ -226,6 +235,9 @@ class PhotoPane(QFrame):
         return True
 
     def clear(self):
+        surface = getattr(self, "hdr_surface", None)
+        if surface:
+            surface.reset()
         self._image = None
         self.image_grid = None
         self._proxy = None
@@ -234,12 +246,16 @@ class PhotoPane(QFrame):
         self._native = False
         self._drag_origin = None
         self.photo.clear()
-        set_text(self.photo, tr("＋\n\n点击选择照片\n或将图片拖入这里") if self.drop_suffixes else tr("等待仿色结果"))
+        set_text(self.photo, self.prompt)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        set_text(self.title_label, self.title_label.fontMetrics().elidedText(self.full_title, Qt.ElideMiddle, max(1, self.width())))
+        self.update_title()
         self._draw()
+
+    def update_title(self):
+        space = self.width() - (self.detail.sizeHint().width() + 10 if not self.detail.isHidden() else 0)
+        set_text(self.title_label, self.title_label.fontMetrics().elidedText(render(self.full_title), Qt.ElideMiddle, space))
 
     def _draw(self):
         if self._image is None:
@@ -325,6 +341,7 @@ class MainWindow(QMainWindow):
         self._initial_native_center = None
         self._import_pending = {}
         self._command_states = {}
+        self._peeking = False
         self._active_started = None
         self._build()
         self._apply_display_layout()
@@ -363,6 +380,8 @@ class MainWindow(QMainWindow):
         adaptive_action.triggered.connect(self._open_adaptive_panel)
         self.chrome.menus.addAction(adaptive_action);self._adaptive_action=adaptive_action;self._adaptive_dock=None
         self.language.changed.connect(self._language_changed)
+        from .hdr_view import HdrView
+        self.hdr_view = HdrView(self)
 
     def _open_adaptive_panel(self):
         if self._adaptive_dock is None:
@@ -381,6 +400,27 @@ class MainWindow(QMainWindow):
         from .workspace_ui import build_workspace
         build_workspace(self, PhotoPane)
 
+    def _change_native_show_state(self, command):
+        adapter = getattr(getattr(self, "chrome", None), "adapter", None)
+        if adapter and adapter.active and self.isVisible():
+            # The custom frame has native Win32 sizing styles. Windows owns
+            # its restore rectangle, including minimize from a maximized state.
+            adapter.show_window(command)
+            return True
+        return False
+
+    def showMinimized(self):
+        if not self._change_native_show_state(6):  # SW_MINIMIZE
+            super().showMinimized()
+
+    def showMaximized(self):
+        if not self._change_native_show_state(3):  # SW_SHOWMAXIMIZED
+            super().showMaximized()
+
+    def showNormal(self):
+        if not self._change_native_show_state(9):  # SW_RESTORE
+            super().showNormal()
+
     def nativeEvent(self, event_type, message):
         adapter = getattr(getattr(self, "chrome", None), "adapter", None)
         if adapter is not None:
@@ -389,7 +429,49 @@ class MainWindow(QMainWindow):
                 return True, result
         return super().nativeEvent(event_type, message)
 
+    def keyPressEvent(self, event):
+        if not event.modifiers() and not event.isAutoRepeat():
+            if event.key() == Qt.Key_Escape and self.busy is None:
+                if self.roi is not None:
+                    self._fit_clicked()
+                    return
+                if self.display.temporary:
+                    self._return_display()
+                    return
+            if (event.key() == Qt.Key_Space and self.display.object == 'result'
+                    and self.binding and not self.busy and not self.preview_inflight
+                    and self.source_pane._proxy is not None and not self._peeking):
+                self._remember_detail()
+                self._peeking = True
+                QApplication.instance().installEventFilter(self)
+                self._display_changed()
+                self.hdr_view.refresh()
+                return
+        super().keyPressEvent(event)
+
+    def eventFilter(self, watched, event):
+        if self._peeking:
+            released = (event.type() == QEvent.KeyRelease and event.key() == Qt.Key_Space
+                        and not event.isAutoRepeat())
+            if released or (watched is self and event.type() == QEvent.WindowDeactivate):
+                self._end_peek()
+                if released:
+                    return True
+        return super().eventFilter(watched, event)
+
+    def _end_peek(self):
+        if not self._peeking:
+            return
+        self._peeking = False
+        QApplication.instance().removeEventFilter(self)
+        if self.binding and self.display.object == 'result' and not self._closing:
+            self._remember_detail()
+            self._display_changed()
+            self.hdr_view.refresh()
+
     def _visible_roles(self):
+        if self._peeking and self.binding and self.display.object == 'result':
+            return ('source',)
         roles = self.display.roles
         if self.binding is None and self.display.object in ('result', 'source_result', 'reference_result'):
             return ('source', 'reference')
@@ -411,6 +493,7 @@ class MainWindow(QMainWindow):
             return
         self._remember_detail()
         self.display.select(selection)
+        self.setFocus(Qt.OtherFocusReason)
         self._display_changed()
 
     def _inspect_material(self, role):
@@ -480,7 +563,7 @@ class MainWindow(QMainWindow):
         self.photos.setOrientation(orientation)
         for role in ('source', 'reference', 'result'):
             self._pane(role).setVisible(role in roles)
-        self.sidebar_scroll.setVisible(self.display.sidebar)
+        self.sidebar.setVisible(self.display.sidebar)
         self.photos.setSizes([1000 if role in roles else 0 for role in ('source','reference','result')])
         self.layout_button.setEnabled(len(roles) == 2)
         set_text(self.layout_button, tr('双图可以左右或上下排列') if len(roles) == 2 else tr('单图不需要排列；切换到比较后可用'), 'setToolTip')
@@ -511,7 +594,7 @@ class MainWindow(QMainWindow):
                 from grademirror.engine.profiles import FINE
                 title += ' · ' + (tr('精细') if project.get('profile_id') == FINE else tr('快速')) + tr(' · 强度 {0}%', self.slider.value())
             pane.full_title = title
-            set_text(pane.title_label, pane.title_label.fontMetrics().elidedText(title, Qt.ElideMiddle, max(1,pane.width())))
+            pane.update_title()
             set_text(pane.title_label, title, 'setToolTip')
             if role in self.materials:
                 card = self.materials[role]
@@ -523,6 +606,7 @@ class MainWindow(QMainWindow):
                 continue
             view_grid = pane.image_grid or (grid if role != 'reference' else None)
             if not view_grid or pane._image is None:
+                pane.detail.setVisible(bool(self._import_errors.get(role)))
                 zooms.append(names[role] + ' —')
                 continue
             native = pane._native and self.roi is not None and tuple(pane.image_roi or ()) == tuple(self.roi)
@@ -536,23 +620,34 @@ class MainWindow(QMainWindow):
                 proxy = pane._proxy is not None and pane._proxy.width() < view_grid['width'] and pixmap.width() > pane._proxy.width()
                 scale_text = f'{scale*100:.1f}%' + (tr(' · 代理放大') if proxy else '')
             zooms.append(names[role] + ' ' + scale_text)
-            set_text(pane.detail, f"{view_grid['width']} × {view_grid['height']} · " + scale_text)
+            pane.detail.show()
+            dimensions = f"{view_grid['width']} × {view_grid['height']}"
+            set_text(pane.detail, dimensions + '   ·   ' + scale_text if pane.width() >= 360 else scale_text)
+            set_text(pane.detail, dimensions + '   ·   ' + scale_text, 'setToolTip')
+            pane.update_title()
         if 'reference' in self._visible_roles() and not self._reference_detail():
             zooms.append(tr('参考用于全图外观比较'))
         set_text(self.zoom_label, '   ·   '.join(zooms))
         source = project.get('source', {})
         metadata = self._source_image_metadata or source.get('image_metadata') or source
-        fmt = metadata.get('format') if metadata.get('format') in ('JPEG','PNG','TIFF','WEBP','BMP') else tr('原格式（未读取）')
+        options = getattr(self, '_export_options', {})
+        fmt = metadata.get('format') or self._source_suffix()[1:].upper()
         bits = metadata.get('bits', metadata.get('bit_depth'))
-        depth = tr('{0} 位', bits) if type(bits) is int and bits in (8,16) else tr('位深未读取')
+        if options.get('range') == 'hdr':
+            fmt = 'Ultra HDR JPEG'
+        elif options.get('format') == 'jpeg' or fmt in ('JPG', 'JPEG'):
+            fmt = 'JPEG'
+        if fmt in ('JPEG', 'Ultra HDR JPEG'):
+            encoding = tr('质量 {0}', options.get('quality', 100))
+        else:
+            encoding = tr('{0} 位', bits) if bits in (8, 16) else tr('原始位深')
         color = metadata.get('color', {})
         icc = (tr('保留原 ICC') if color.get('icc_present') is True else
                tr('无嵌入 ICC · 按 sRGB 处理') if color.get('icc_present') is False else tr('ICC 未读取'))
         dimensions = grid or metadata
         size = f"{dimensions['width']} × {dimensions['height']}" if dimensions and 'width' in dimensions and 'height' in dimensions else tr('尺寸未读取')
-        set_text(self.export_summary, f'{fmt} · {size} · {depth}\n{icc}')
-        set_text(self.export_summary, tr('导出保留原图格式、尺寸、位深和已有 ICC。') +
-            (tr('\nICC：') + color['icc_description'] if isinstance(color.get('icc_description'), str) else ''), 'setToolTip')
+        set_text(self.export_summary, f'{fmt}  ·  {encoding}\n{size}  ·  {icc}')
+        set_text(self.export_summary, str(color.get('icc_description') or icc), 'setToolTip')
 
     def _continue_display_preview(self):
         if self._initial_native_center is not None and self._source_grid and self._detail_capable():
@@ -578,8 +673,19 @@ class MainWindow(QMainWindow):
         valid = not self._import_errors and not geometry_message and not self._import_pending
         self._sync_status_alert(geometry_message)
         missing = self.project is None and not pair
+        start = self.project is None and not resident and not (self.source_edit.text() or self.reference_edit.text())
+        self.start_page.setVisible(start)
+        self.workspace_splitter.setVisible(not start)
+        self.start_page.setEnabled(input_idle and not self._closing)
+        for tile in self.start_page.tiles.values():
+            tile.drop_enabled = input_idle
+        self.reference_note.setVisible(missing and not self._import_pending)
+        self.output_panel.setVisible(resident)
+        self.peek_hint.setVisible(resident and idle and not self.preview_inflight
+                                  and self.display.object == 'result' and self.source_pane._proxy is not None)
         primary = tr('导入原图…') if not self.source_edit.text().strip() else tr('导入参考…') if not self.reference_edit.text().strip() else tr('开始仿色')
         set_text(self.process_button, primary if self.project is None else tr('开始仿色'))
+        set_text(self.process_button, primary if self.project is None else tr('开始仿色'), 'setAccessibleName')
         self.process_button.setVisible(not portable and not resident)
         self.process_button.setEnabled(idle and not resident and writable and (missing or valid and (bool(self.project) or pair)))
         set_text(self.process_button, geometry_message or tr('选齐原图和参考后开始；工程会自动保存'), 'setToolTip')
@@ -595,7 +701,12 @@ class MainWindow(QMainWindow):
             pane.selection_enabled = input_idle and not resident and pane._image is None
             pane.drop_enabled = input_idle
             self.materials[role].drop_enabled = input_idle
-            self.materials[role].view_button.setEnabled(pane._image is not None or pane._proxy is not None)
+            card = self.materials[role]
+            has_image = pane._image is not None or pane._proxy is not None
+            card.view_button.setEnabled(input_idle or has_image)
+            caption = (tr("查看原图") if role == "source" else tr("查看调色参考")) if has_image else (
+                tr("选择原图") if role == "source" else tr("选择调色参考"))
+            set_text(card.view_button, caption, 'setAccessibleName')
         self.result_pane.setEnabled(True)
         self.new_panel.setVisible(self.project is None)
         self.project_info.setVisible(True)
@@ -610,10 +721,19 @@ class MainWindow(QMainWindow):
         self.roi_button.setEnabled(ready and self._detail_grid() is not None and self._detail_capable())
         set_text(self.roi_button, tr('1 个参考像素对应 1 个物理显示像素 · Ctrl+1') if self._reference_detail()
                  else tr('1 个源像素对应 1 个物理显示像素 · Ctrl+1') if self._detail_capable() else tr('参考用于全图外观比较；100%仅用于原图和结果'), 'setToolTip')
-        for pane in (self.source_pane,self.result_pane):
+        for pane in (self.source_pane,self.reference_pane,self.result_pane):
+            if pane is self.reference_pane:
+                pane.photo.setCursor(Qt.PointingHandCursor if pane.selection_enabled else Qt.ArrowCursor)
+                continue
             pane.inspect_enabled = ready and self._detail_capable() and not pane.isHidden()
             pane.pan_enabled = resident and idle and self.roi is not None and not pane.isHidden()
-            pane.photo.setCursor((Qt.ClosedHandCursor if pane._drag_origin is not None else Qt.OpenHandCursor) if pane.pan_enabled else Qt.CrossCursor if pane.inspect_enabled else Qt.ArrowCursor)
+            if pane.pan_enabled:
+                cursor = Qt.ClosedHandCursor if pane._drag_origin is not None else Qt.OpenHandCursor
+            elif pane.inspect_enabled:
+                cursor = Qt.CrossCursor
+            else:
+                cursor = Qt.PointingHandCursor if pane.selection_enabled and pane.drop_suffixes else Qt.ArrowCursor
+            pane.photo.setCursor(cursor)
             set_text(pane.photo, tr('100% 时拖动；单击定位细节。更换图片请使用对应素材条目。') if resident else tr('空白区域点击选图；载入后单击不会替换素材'), 'setToolTip')
         self.export_button.setEnabled(ready and self.pending_alpha is None and self.last_result_alpha == self.slider.value()/100)
         self.export_browse.setEnabled(resident and idle); self.export_edit.setEnabled(resident and idle)
@@ -634,15 +754,23 @@ class MainWindow(QMainWindow):
             set_text(self.load_button, tr('重新渲染与精细后处理，不重新拟合；耗时较长') if fine else tr('读取已保存参数，重新渲染结果'), 'setToolTip')
         elif self.project is None:
             set_text(self.project_info, tr('开始仿色时自动保存工程。'))
-        set_text(self.action_note, tr('检查图片中…') if self._import_pending else (tr('请更换无法导入的素材。') if self._import_errors else
-            tr('先选择缺少的素材；可点击空白画布或拖入。') if missing else tr('工程会自动保存。') if not resident else tr('0% 为原图；100% 为本次完整仿色。')))
+        note = ''
+        if not resident and idle:
+            if self._import_pending:
+                note = tr('检查图片中…')
+            elif self._import_errors:
+                note = tr('请更换无法导入的素材。')
+            elif self.project is None and pair:
+                note = tr('仿色时会自动保存工程。')
+        self.action_note.setVisible(bool(note))
+        set_text(self.action_note, note)
         self._command_states = dict(new=idle or self.active_operation is not None, open=idle or self.active_operation is not None,
             save=idle and writable and (self.project is not None or pair and valid), create=idle and pair and valid and not resident,
             **{'result-view':resident, 'source-result-view':resident, 'reference-result-view':resident,
                'layout-horizontal':len(self._visible_roles())==2, 'layout-vertical':len(self._visible_roles())==2,
-               'return-view':self.display.temporary, 'sidebar':True,
-               'inspect-source':self.materials['source'].view_button.isEnabled(),
-               'inspect-reference':self.materials['reference'].view_button.isEnabled()})
+               'return-view':self.display.temporary, 'sidebar':not start,
+               'inspect-source':self.source_pane._image is not None or self.source_pane._proxy is not None,
+               'inspect-reference':self.reference_pane._image is not None or self.reference_pane._proxy is not None})
         self._update_photo_info()
         if hasattr(self,'commands'): self.commands.sync()
 
@@ -658,7 +786,7 @@ class MainWindow(QMainWindow):
             self._geometry_status = geometry_message
             set_text(self.status_label, geometry_message)
         elif self._geometry_status is not None and current is self._geometry_status and not geometry_message:
-            set_text(self.status_label, tr('选择原图与调色参考，开始一组新的仿色。'))
+            set_text(self.status_label, tr('支持 JPEG、TIFF、PNG、WebP 和 BMP'))
         current = bound_text(self.status_label)
         alert = ((self._geometry_status is not None and current is self._geometry_status)
                  or (self._error_status is not None and current is self._error_status))
@@ -721,26 +849,29 @@ class MainWindow(QMainWindow):
         self._run("keep_alive", lambda: self.backend.keep_alive(store, job, attempt, binding), complete)
 
     def _choose_export_image(self):
-        if self.binding is not None and self.busy is None and self._browse_export():
+        if self.binding is not None and self.busy is None and self._browse_export(export_now=True):
             self._export_clicked()
 
-    def _browse_export(self):
+    def _browse_export(self, *, export_now=False):
         if self.binding is None or self.busy is not None:
             return
-        suffix = self._source_suffix()
-        path = self._file_dialog("export", tr("导出原尺寸仿色结果"),
-            self.export_edit.text(), tr('{0} 图片 (*{1})', suffix.lstrip('.').upper(), suffix))
-        if path:
-            destination = Path(path)
-            if not destination.suffix:
-                destination = destination.with_suffix(suffix)
-            if destination.exists():
-                self._error(tr("导出"), ValueError(tr("目标文件已存在，请使用新的文件名。")))
-                return
-            set_text(self.export_edit, str(destination))
-            set_text(self.export_edit, str(destination), 'setToolTip')
-            return True
-        return False
+        from .export_dialog import ExportDialog
+        destination = Path(self.export_edit.text())
+        if destination == self._last_export:
+            destination = self._available_export(self._export_base)
+        dialog = ExportDialog(self, destination, self._source_suffix(),
+                              bool(self._source_image_metadata.get("hdr_gain_map")), self._export_options,
+                              export_now=export_now)
+        if not dialog.exec():
+            return False
+        if dialog.destination() != destination or Path(self.export_edit.text()) != self._proposed_export:
+            self._export_base = dialog.destination()
+        self._proposed_export = dialog.destination()
+        self._export_options = dialog.options()
+        set_text(self.export_edit, str(dialog.destination()))
+        set_text(self.export_edit, self.export_edit.text(), 'setToolTip')
+        self._update_photo_info()
+        return True
 
     def _source_suffix(self):
         source = (self.project or {}).get("source", {})
@@ -789,6 +920,7 @@ class MainWindow(QMainWindow):
         self._tasks.append((kind, future, done, current_epoch))
         self._log("worker_started", kind=kind)
         self._sync_controls()
+        return future
 
     def _poll_tasks(self):
         previous, self._tasks = self._tasks, []
@@ -818,7 +950,8 @@ class MainWindow(QMainWindow):
                 continuation()
         self._check_close_deadline()
         if (self._display_refresh_pending and self.binding is not None and self.busy is None
-                and not self.preview_inflight):
+                and not self.preview_inflight and not self._release_pending
+                and not self.hdr_view.rendering_result()):
             self._display_refresh_pending = False
             self._request_result()
         if self._closing and self.busy is None and not self._tasks and not self.preview_inflight:
@@ -834,6 +967,8 @@ class MainWindow(QMainWindow):
             "TIFF_RGB_SCHEMA": tr("这张 TIFF 的通道或方向未受支持，请导出标准 RGB TIFF 后重试。"),
             "IMAGE_FORMAT_MISMATCH_OR_ANIMATED": tr("图片格式与扩展名不符，或文件包含动画。请使用单张静态图片。"),
             "OUTPUT_EXISTS": tr("目标文件已存在，请选择新的文件名。"),
+            "EXPORT_HDR_MEMORY": tr("HDR 导出可用内存不足。请释放内存后重试，或在导出设置中选择 SDR。"),
+            "EXPORT_HDR_FAILED": tr("HDR 导出失败，请查看诊断日志或尝试 SDR 导出。"),
             "OUTPUT_PATH_INVALID": tr("保存路径无效，请通过「另存」选择一个可写入的位置。"),
             "RESEARCH_OUTPUT_FORBIDDEN": tr("这个目录是只读研究资料，请选择其他工程或导出位置。"),
             "RESIDENT_POOL_BUSY": tr("另一个仿色会话仍占用内存。请在对应窗口清除预览或关闭窗口后重试。"),
@@ -918,6 +1053,8 @@ class MainWindow(QMainWindow):
             self._log("ui_state_invalid")
 
     def _clear_result(self):
+        self._peeking = False
+        QApplication.instance().removeEventFilter(self)
         self._preview_superseded.set()
         self._debounce.stop()
         self._native_debounce.stop()
@@ -981,7 +1118,7 @@ class MainWindow(QMainWindow):
         set_text(self.reference_pane.detail, tr("点击选图，或拖入同一照片的调色参考"))
         set_text(self.project_title, tr("新的仿色"))
         self.slider.setValue(100)
-        set_text(self.status_label, tr("选择原图与 AI 参考图，点击「开始仿色」。工程会自动保存。"))
+        set_text(self.status_label, tr('支持 JPEG、TIFF、PNG、WebP 和 BMP'))
         self._log("new_workspace")
         self._sync_controls()
 
@@ -1059,8 +1196,9 @@ class MainWindow(QMainWindow):
                 self._error(tr('导入{0}', label), error)
                 return
             self._import_errors.pop(role, None)
-            image, (width, height) = value
-            self._import_geometry[role] = {"path": str(path), "width": width, "height": height}
+            (image, (width, height)), header = value
+            self._import_geometry[role] = {"path": str(path), "width": width, "height": height,
+                                          "hdr": header.get("hdr_gain_map"), "sha256": header.get("sha256")}
             pane.set_image(image, native=False,
                            detail=tr('{0} × {1} · 导入预览', width, height))
             pane.image_grid = {"width": width, "height": height}
@@ -1069,12 +1207,18 @@ class MainWindow(QMainWindow):
                       width=width, height=height)
             if (self.busy is None and not self._import_errors
                     and bound_text(self.status_label) is not self._error_status):
-                set_text(self.status_label, tr("图片已导入。选齐原图与参考图后，点击「开始仿色」。") if self.project is None
-                    else tr("工程已打开，可继续仿色或恢复结果。"))
+                if self.project is None:
+                    set_text(self.status_label, tr("照片已就绪") if self.source_edit.text() and self.reference_edit.text() else tr("图片已导入"))
+                else:
+                    set_text(self.status_label, tr("工程已打开，可继续仿色或恢复结果。"))
             self._sync_controls()
         def work():
             options = {"max_side": side} if getattr(self.backend, "SIZED_PREVIEWS", False) else {}
-            return self.backend.import_preview(path, label, **options)
+            from grademirror.image_probe import import_headers
+            with import_headers() as headers:
+                preview = self.backend.import_preview(path, label, **options)
+            header = next((row for row in headers if Path(row["path"]) == path.resolve()), {})
+            return preview, header
         self._run("import_preview", work, complete)
 
     def _accept_dropped_image(self, role: str, path: str):
@@ -1353,10 +1497,30 @@ class MainWindow(QMainWindow):
     def _new_pair_paths(self, run):
         return self.root / "jobs" / f"gm-new-{run}", self.root / "outputs" / f"gm-new-{run}"
 
+    @staticmethod
+    def _available_export(base):
+        if not base.exists():
+            return base
+        for number in range(2, 10002):
+            candidate = base.with_name(f"{base.stem}-{number}{base.suffix}")
+            if not candidate.exists():
+                return candidate
+        return base  # The dialog still refuses to overwrite an existing file.
+
     def _set_export_default(self):
         suffix = self._source_suffix()
-        stem = Path((self.project or {}).get("source", {}).get("name", "GradeMirror")).stem
-        set_text(self.export_edit, str(self.output_root / f"{stem}-GradeMirror{suffix}"))
+        source = (self.project or {}).get("source", {})
+        linked = Path(source.get("canonical_path") or self.source_edit.text())
+        directory = linked.parent if linked.is_absolute() else self.output_root
+        stem = linked.stem or Path(source.get("name", "GradeMirror")).stem
+        hdr = bool(self._source_image_metadata.get("hdr_gain_map"))
+        self._export_options = dict(format="jpeg" if hdr else "source", range="hdr" if hdr else "sdr", quality=100)
+        if hdr:
+            suffix = ".jpg"
+        self._last_export = None
+        self._export_base = directory / f"{stem}-GradeMirror{suffix}"
+        self._proposed_export = self._available_export(self._export_base)
+        set_text(self.export_edit, str(self._proposed_export))
         set_text(self.export_edit, self.export_edit.text(), 'setToolTip')
         set_text(self.export_button, tr('导出图片…'))
 
@@ -1556,6 +1720,7 @@ class MainWindow(QMainWindow):
             return
         self._display_generation += 1
         self.display.select(self._restored_object or 'result')
+        self.setFocus(Qt.OtherFocusReason)
         self._restored_object = None
         self._remember_detail()
         self._initial_native_center = self.display.native_center if self.display.native else None
@@ -1566,9 +1731,6 @@ class MainWindow(QMainWindow):
         self._refresh_source_result()
 
     def _slider_changed(self, value):
-        set_text(self.strength_label, f"{value}%")
-        with QSignalBlocker(self.strength_spin):
-            self.strength_spin.setValue(value)
         self._log("slider_changed", alpha=value / 100)
         if self.binding is None:
             return
@@ -1775,6 +1937,10 @@ class MainWindow(QMainWindow):
             for role in roles:
                 pane = self._pane(role)
                 info = self._import_geometry.get(role)
+                # The screen-sized HDR fit texture already covers this viewport.
+                # Keep the imported SDR proxy for fallback and for the filmstrip.
+                if self.hdr_view.covers_fit(role):
+                    continue
                 if (info and role not in self._import_pending and pane._image is not None
                         and max(pane._image.width(),pane._image.height()) < min(self._fit_preview_side(role), max(info['width'],info['height']))):
                     self._request_import_preview(role, Path(info['path']))
@@ -1787,6 +1953,7 @@ class MainWindow(QMainWindow):
             x0,y0,x1,y1 = self.roi
             self._set_detail_roi((x0+x1)/2, (y0+y1)/2)
         elif getattr(self.backend,'SIZED_PREVIEWS',False) and any(
+                not self.hdr_view.covers_fit(role) and
                 self._pane(role)._image is not None and max(self._pane(role)._image.width(),self._pane(role)._image.height()) <
                 min(self._fit_preview_side(role),max((self._pane(role).image_grid or {'width':MAX_FIT_SIDE}).values())) for role in roles):
             self._refresh_source_result()
@@ -1803,6 +1970,8 @@ class MainWindow(QMainWindow):
 
     def _request_native_previews(self):
         if self.binding is None or self.roi is None or self.busy is not None or self.preview_inflight:
+            return
+        if self.hdr_view.defer_refresh():
             return
         roi, grid, alpha = self.roi, dict(self._detail_grid()), self.slider.value() / 100
         binding = dict(self.binding)
@@ -1879,6 +2048,11 @@ class MainWindow(QMainWindow):
             self._continue_display_preview()
             self._update_photo_info()
             return
+        # Cached views above are safe to show immediately. Only the remaining
+        # requests need the same resident host as the HDR proof.
+        if self.hdr_view.defer_refresh():
+            self._update_photo_info()
+            return
         generation = self._display_generation
         binding = dict(self.binding)
         store, job, attempt = self.store_root, self.job_id, self.attempt_id
@@ -1950,6 +2124,9 @@ class MainWindow(QMainWindow):
     def _export_clicked(self):
         if self.binding is None or self.busy is not None:
             return
+        if self.hdr_view.defer_export():
+            set_text(self.status_label, tr("正在生成 HDR 预览，完成后导出图片。"))
+            return
         alpha = self.slider.value() / 100
         if self.preview_inflight or self.pending_alpha is not None or self.last_result_alpha != alpha:
             self.export_pending = True
@@ -1963,20 +2140,23 @@ class MainWindow(QMainWindow):
                 return
             destination = Path(self.export_edit.text().strip())
         suffix = self._source_suffix()
+        options = dict(self._export_options)
+        if options["format"] == "jpeg":
+            suffix = ".jpg"
         same_family = ({".tif", ".tiff"} if suffix in {".tif", ".tiff"} else
                        {".jpg", ".jpeg"} if suffix in {".jpg", ".jpeg"} else {suffix})
         if not self.export_edit.text().strip() or destination.suffix.lower() not in same_family:
-            self._error(tr("导出"), ValueError(tr("目标图片扩展名必须与原图格式一致")))
+            self._error(tr("导出"), ValueError(tr("目标图片扩展名必须与所选格式一致")))
             return
         key_hash = hashlib.sha256(json.dumps({"binding": self.binding, "alpha": alpha,
-            "destination": str(destination.resolve())}, sort_keys=True).encode("utf-8")).hexdigest()
+            "encoding": options, "destination": str(destination.resolve())}, sort_keys=True).encode("utf-8")).hexdigest()
         key = self._export_requests.setdefault(key_hash, "gm004b-export-" + key_hash[:48] + "-" + uuid.uuid4().hex[:12])
         self.busy = "export"
         active = self._begin_active("export", key)
         self._stage_timer.start()
         store, job, attempt, binding = self.store_root, self.job_id, self.attempt_id, dict(self.binding)
         self.export_button.setEnabled(False)
-        set_text(self.status_label, tr("正在按原图格式导出原尺寸结果 · 不定进度"))
+        set_text(self.status_label, tr("正在导出原尺寸结果 · 不定进度"))
         self._log("export_clicked", alpha=alpha, destination=str(destination), request_key=key)
         def complete(reply, error):
             self._end_active(active)
@@ -1994,11 +2174,14 @@ class MainWindow(QMainWindow):
                 else:
                     self._error(tr("导出"), error)
                 return
-            set_text(self.status_label, tr("原图格式结果已导出"))
+            if destination != self._proposed_export:
+                self._export_base = destination
+            self._last_export = destination
+            set_text(self.status_label, tr("已导出 · {0}", destination.name))
             self._log("export_committed", alpha=alpha, destination=str(destination),
                       result=reply)
             self._save_ui_state()
-        self._run("export", lambda: self.backend.export(store, job, attempt, binding, destination, alpha, key), complete)
+        self._run("export", lambda: self.backend.export(store, job, attempt, binding, destination, alpha, key, options), complete)
 
     def _release_clicked(self):
         if self.binding is None or self.busy == "release":
@@ -2079,10 +2262,11 @@ class MainWindow(QMainWindow):
             return
         self._save_ui_state()
         self._closing = self._closed = True
+        self.hdr_view.close()
         for timer in (self._heartbeat, self._save_timer, self._poll, self._stage_timer,
                       self._viewport_debounce, self._native_debounce, self._debounce):
             timer.stop()
-        self.sidebar_scroll.widget().stop_updates()
+        QApplication.instance().removeEventFilter(self)
         self.executor.shutdown(wait=False, cancel_futures=True)
         self._log("window_closed")
         self._diagnostic_writer.close()

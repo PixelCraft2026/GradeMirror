@@ -67,7 +67,9 @@ def r0(payload):
             reference=np.ndarray(shared['R']['shape'],np.dtype(shared['R']['dtype']),buffer=maps['R'].buf);reference.flags.writeable=False
             rid=base.array_identity(reference,file_sha256=plan['reference_identity']['file_sha256'],file_size_bytes=plan['reference_identity']['file_size_bytes'])
             require(rid==shared['reference_identity'],'HYBRID_FIT_REFERENCE_PIXELS')
-            before,sg=base.downscale_native(source);after,rg=base.downscale_native(reference)
+            grid = base.fit_training_grid(source, reference)
+            before, sg = base.downscale_native(source, training_hw=grid)
+            after, rg = base.downscale_native(reference, training_hw=grid)
             pair=base.prepared_pair(before,after,source_sha256=sid['file_sha256'],reference_sha256=rid['file_sha256'],
                 color_declaration='gamma-encoded-sRGB-float32',resize_geometry=dict(source=sg,reference=rg),source_identity=sid,
                 reference_identity=rid,color_policy=shared['color_policy'],io_runtime=shared['io_runtime'])

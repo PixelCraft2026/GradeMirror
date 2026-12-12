@@ -1,4 +1,4 @@
-# GradeMirror preview.50 · Windows x64 便携版
+# GradeMirror 0.1.1 · Windows x64 便携版
 
 完整解压 CPU ZIP，或将两个 GPU ZIP 分别解压到同一目标目录。进入程序目录并运行 `GradeMirror.exe`。
 可用 `GradeMirror-CLI.exe doctor --json` 获取实际版本、角色和设备枚举。

@@ -99,6 +99,19 @@ def code_archive(dest):
     return dict(sha256=source_build, files=source_rows), index, ident(target)
 
 
+def install_staged(temp, target):
+    # Fresh native files can briefly have a scan handle with deny-delete sharing.
+    import time
+    for attempt in range(12):
+        try:
+            temp.rename(target)
+            return
+        except PermissionError as exc:
+            if exc.winerror not in (5, 32) or attempt == 11 or target.exists():
+                raise
+            time.sleep(min(.25 * (attempt+1), 2))
+
+
 def bootstrap(staging, build, archive, stdlib):
     isolated = staging.parent / "roles/builder"
     if not isolated.is_dir():
@@ -157,7 +170,7 @@ collection = COLLECT(gui, cli, remaining, a.datas, strip=False, upx=False, name=
                 destination.write(block)
         if ident(staged_file)!=approved:
             raise ValueError("Locked toolchain CRT output differs")
-        staged_file.rename(target_file)
+        install_staged(staged_file,target_file)
         if ident(target_file)!=approved:
             raise ValueError("Locked toolchain CRT rename differs")
     finally:

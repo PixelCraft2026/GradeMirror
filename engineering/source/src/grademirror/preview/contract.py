@@ -119,10 +119,11 @@ def runtime_check(category, *, check_system=True):
         else:
             from ..light import portable
             if category == "desktop" and portable.enabled():
-                portable.application_image()
+                image = portable.application_image()
+                result = check_loaded(allow_desktop_extensions=image.name.casefold() == "grademirror.exe")
             else:
                 need(Path(sys.executable).resolve()==bundle_exe(category),"LIGHT_CPU_CONTROL_EXE")
-            result=check_loaded()
+                result = check_loaded()
         return dict(loaded=result)
     from ..cpu_replay.runtime import loaded_binary_paths
     need(sys.flags.isolated == 1 and not os.environ.get("PYTHONHOME") and not os.environ.get("PYTHONPATH"),
@@ -161,6 +162,7 @@ def runtime_check(category, *, check_system=True):
 
 
 def header(value, *, fixture_sha=None, light_plan=None):
+    from ..image_limits import training_grid
     fmt = value["format"].lower()
     width, height, bits = (value[k] for k in ("width", "height", "bits"))
     from ..light.runtime import operation
@@ -176,7 +178,7 @@ def header(value, *, fixture_sha=None, light_plan=None):
          and (512 <= max(width, height) or fixture) and width * height <= max_pixels,
          "PREVIEW_FORMAT_OR_GEOMETRY", "检查 RGB 格式、位深、最长边 512–8192 和每张 2400 万像素上限。")
     return dict(width=width, height=height, bits=bits, format=fmt,
-                training_grid=[max(1, round(v * 512 / max(width, height))) for v in (height, width)])
+                training_grid=list(training_grid(width, height)))
 
 
 def photo_identity(info):
@@ -298,7 +300,10 @@ def context(spec, *, cleanup=False):
                  and identity["file_sha256"] == photo["sha256"] and identity["file_size_bytes"] == photo["bytes"]
                  and Path(photo["path"]).is_absolute(), "PREVIEW_HEADER_BINDING")
     if c["operation"] == "fit":
-        need(c["headers"]["source"]["training_grid"] == c["headers"]["reference"]["training_grid"]
+        from ..image_limits import pair_aspect_matches
+        source, reference = c["headers"]["source"], c["headers"]["reference"]
+        need(pair_aspect_matches((source["width"], source["height"]),
+                                 (reference["width"], reference["height"]))
              and c["reference"]["path"] == sem["reference_path"]
              and c["source_identity"]["pixel_sha256"] is None
              and c["reference_identity"]["pixel_sha256"] is None, "PREVIEW_FIT_REQUEST_BINDING")

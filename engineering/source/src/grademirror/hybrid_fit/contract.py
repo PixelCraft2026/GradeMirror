@@ -8,6 +8,7 @@ from ..light.math_bridge import compatible_hybrid_execution, compatible_portable
 from ..engine.independent_r0 import profile as r0
 from ..engine.independent_r0_p3_lld10 import profile as fine
 from ..fine_contract import coefficient_shape,validate_limits,read_coefficients
+from ..image_limits import recipe_training_grid_matches
 from . import FIT_CONTRACT,RECIPE_SCHEMA,MANIFEST_SCHEMA,ASSETS
 
 def exact(value,keys,code):
@@ -64,9 +65,10 @@ def read_recipe(directory):
     require(isinstance(training,list)and len(training)==3 and training[-1]==3 and min(training[:2])>=13 and max(training[:2])==512 and
         base['settings']==settings_for(r0.PROFILE_ID,training[:2])and base['input_normalization']==normalization(m['source_identity'],m['reference_identity']),
         'HYBRID_FIT_R0_SETTINGS')
+    require(recipe_training_grid_matches((s[1], s[0]), (ref[1], ref[0]), tuple(training[:2])),
+            'HYBRID_FIT_R0_GRID')
     for label in ('source','reference'):
-        h,w,_=m[label+'_identity']['shape'];expected=[max(1,round(h*512/max(w,h))),max(1,round(w*512/max(w,h))),3]
-        require(expected==training and base[label+'_sha256']==m[label+'_identity']['file_sha256']and
+        require(base[label+'_sha256']==m[label+'_identity']['file_sha256']and
             hash_value(base['training_'+label+'_pixel_sha256']),'HYBRID_FIT_R0_GRID')
     require(base['color_declaration']=='gamma-encoded-sRGB-float32'and base['python_version']=='3.12.14','HYBRID_FIT_R0_COLOR_RUNTIME')
     device=base['device']

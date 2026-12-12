@@ -135,6 +135,7 @@ class Session:
             result=_dispatch(Backend(selected) if selected else self.backend,row)
             op=result["operation"]
             if op.get("binding"):
+                self.hdr = bool((op.get("source_image_metadata") or {}).get("hdr_gain_map"))
                 self.resident=(Path(result["store"]),op["job_id"],op["attempt_id"],op["binding"])
             return result
         need(self.resident is not None,"RESULT_NOT_RESIDENT",exit_code=4)
@@ -150,8 +151,11 @@ class Session:
                 max_side=row.get("max_side",1024))
             return _write_preview(reply,row["out"])
         if action=="export":
+            encoding = row.get("encoding")
+            if encoding is None and self.hdr:
+                encoding = dict(range="hdr",format="jpeg",quality=100)
             return self.backend.export(*pair,Path(row["out"]).absolute(),row.get("alpha",1.),
-                                       row.get("request_key") or str(uuid.uuid4()))
+                                       row.get("request_key") or str(uuid.uuid4()),encoding)
         if action=="keep-alive":
             return self.backend.keep_alive(*pair)
         if action=="status":
@@ -304,6 +308,9 @@ def parser():
         c.add_argument("--retry-from",help="Previous resource-refusal receipt; requires a new request key and the same project")
         c.add_argument("--out")
         c.add_argument("--export")
+        c.add_argument("--export-format",choices=("source","jpeg"))
+        c.add_argument("--dynamic-range",choices=("hdr","sdr"))
+        c.add_argument("--jpeg-quality",type=int)
         c.add_argument("--alpha",type=float,default=1.)
         if action=="fit":
             c.add_argument("--source")
@@ -535,7 +542,11 @@ def main(argv):
                 try:
                     value=session.dispatch(row)
                     if args.export and session.resident:
-                        value["export"]=session.dispatch(dict(command="export",out=args.export,alpha=args.alpha))
+                        encoding = None
+                        if getattr(args,"export_format",None) or getattr(args,"dynamic_range",None) or getattr(args,"jpeg_quality",None) is not None:
+                            encoding = dict(format=args.export_format or ("jpeg" if args.dynamic_range=="hdr" else "source"),
+                                            range=args.dynamic_range or "sdr", quality=100 if args.jpeg_quality is None else args.jpeg_quality)
+                        value["export"]=session.dispatch(dict(command="export",out=args.export,alpha=args.alpha,encoding=encoding))
                 finally:
                     if session.resident:
                         value["release"]=session.release()

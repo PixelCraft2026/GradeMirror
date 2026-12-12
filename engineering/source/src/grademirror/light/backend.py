@@ -41,6 +41,34 @@ class Backend(EngineBackend):
         try:
             yield
         except GMError as error:
+            if error.code == "COMPUTE_FAILED" and route["backend"] == "gpu" and self.validation is None:
+                try:
+                    refusal = retry.gpu_module_stop(store,route)
+                except (GMError, OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError):
+                    refusal = None  # An incomplete receipt cannot authorize a retry.
+                if refusal:
+                    detail, proof = refusal
+                    blocked = GMError("LIGHT_DLL_TRUST_UNKNOWN","GPU worker module check failed",7)
+                    blocked.diagnostics = detail
+                    if not proof or selected["producer"] is not None or selected["operation"] != "fit":
+                        raise blocked from error
+                    try:
+                        current = planner.plan(selected["source"],selected["reference"],selected["quality"],
+                                               "fit",env,None,prefer=selected["preference"])
+                    except (GMError, OSError, ValueError):
+                        raise blocked from error
+                    if not current["can_choose_cpu"]:
+                        raise blocked from error
+                    path = store / retry.RECEIPT
+                    proof.update(backend="gpu",request_key=route["key"],operation="fit")
+                    routing = dict(reason="GPU_MODULE_BLOCKED",device=current["device_state"],
+                        candidates=current["candidates"],resources=current["resources"],can_choose_cpu=True,
+                        project=route["project"],operation="fit",request_key=route["key"],
+                        retry=dict(path=str(path),previous_key=route["key"],previous_attempt=proof["attempt_id"]))
+                    receipt = dict(inner_resource=proof, failure=detail, message=str(blocked),
+                                   intent=retry.intent(selected), plan_id=route["plan_id"],routing=routing)
+                    atomic_json(path,receipt)
+                    raise retry.ResourceChoice(receipt) from error
             proof=getattr(error,"inner_resource",None)
             if proof is None:
                 if error.code not in ("PREVIEW_MEMORY_NOT_READY","PREVIEW_MEMORY_UNKNOWN","PREVIEW_PROBE_MEMORY_NOT_READY",
@@ -480,16 +508,16 @@ class Backend(EngineBackend):
             replies.append(self.preview(store,job,attempt,binding,**req))
         return replies
 
-    def export(self,store,job,attempt,binding,destination,alpha,key):
+    def export(self,store,job,attempt,binding,destination,alpha,key,options=None):
         row=self._cpu(store)
         if not row:
             with rt.scope(self._resident_plan(store)):
-                result=super().export(store,job,attempt,binding,destination,alpha,key)
+                result=super().export(store,job,attempt,binding,destination,alpha,key,options)
         else:
             atomic_json(Path(store)/"light-export.json",dict(key=key,job=job,attempt=attempt,binding=binding,
                                                               started=time.monotonic()))
             result=self._consume(row,job,attempt,binding,"export",destination=str(destination),
-                                 alpha=alpha,request_key=key)
+                                 alpha=alpha,request_key=key,encoding=options)
         try:
             from .eta import new_export_timings, save_history
             timings=new_export_timings(result)

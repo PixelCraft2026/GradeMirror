@@ -15,7 +15,7 @@ def prepare(host):
     from ..cpu_first_fit.host import _worker
     from ..cpu_recipe.generated import complete, publish
     from ..cpu_replay.host import array_hash
-    from ..engine import group15_codec as codec
+    from ..engine import photo_codec as codec
 
     k.runtime_check("io")
     c = host.context
@@ -226,7 +226,7 @@ def export_cancel_path(session, key):
 
 
 def export(host, request):
-    from ..engine import group15_codec as codec
+    from ..engine import photo_codec as codec
     from ..export_metadata import policy_for_export_key
     from ..export_pixels import mix_quantize
     from ..gm004a_export import publish_export
@@ -239,7 +239,9 @@ def export(host, request):
     source = host.context["source"]
     dest = writable_path(Path(request["destination"]))
     header = host.context["headers"]["source"]
-    fmt, bits = header["format"], header["bits"]
+    from ..export_options import resolve, derived
+    hdr = bool(host.source_info.get("hdr_gain_map"))
+    fmt, bits, encoding = resolve(header["format"], header["bits"], request.get("encoding"), hdr=hdr)
     need(dest.is_absolute() and dest.parent.is_dir() and not dest.is_relative_to(k.ROOT)
          and k.SUFFIXES.get(dest.suffix.lower()) == fmt and dest != Path(source["path"]),
          "PREVIEW_EXPORT_SOURCE_FORMAT")
@@ -288,7 +290,10 @@ def export(host, request):
     if host.context.get("light_plan"):
         phase("source_exif")
     prior_request = strict_load(prior)["request"] if prior.is_file() else None
-    fields.update(policy_for_export_key(source["path"], source["sha256"], prior=prior_request))
+    if encoding:
+        fields["encoding"] = encoding
+    if not (encoding and derived(header["format"], fmt, hdr)):
+        fields.update(policy_for_export_key(source["path"], source["sha256"], prior=prior_request))
 
     def writer(path, req):
         nonlocal quantized
@@ -297,8 +302,11 @@ def export(host, request):
             quantized = mix_quantize(host.s, host.y, req["alpha"], bits=bits, check=check)
             need(array_hash(quantized) == expected, "PREVIEW_EXPORT_RETRY_PIXELS")
         phase("encoding")
-        if fmt == "jpeg":
-            codec.write_jpg(path, quantized, host.icc)
+        if encoding.get("range") == "hdr":
+            from ..hdr_export import write
+            write(path, quantized, host.icc, encoding["quality"], source["path"], check)
+        elif fmt == "jpeg":
+            codec.write_jpg(path, quantized, host.icc, quality=encoding.get("quality", 100))
         elif fmt == "tiff":
             codec.write_tiff(path, quantized, host.icc, byteorder=host.source_info.get("byteorder"))
         else:
@@ -311,6 +319,9 @@ def export(host, request):
         check()
         host_boundary(host.session,"cpu","readback",point="cpu-export-readback",buffers=resident)
         phase("metadata_verify")
+        if encoding.get("range") == "hdr":
+            from ..hdr_container import verify_gain
+            verify_gain(path, (header["width"],header["height"]))
         if fmt == "jpeg":
             with Image.open(path, formats=["JPEG"]) as image:
                 need(image.mode == "RGB" and image.size == (header["width"], header["height"])

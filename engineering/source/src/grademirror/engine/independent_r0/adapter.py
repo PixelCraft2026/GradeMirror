@@ -26,6 +26,8 @@ RECIPE_SCHEMA_VERSION = "0.4.0"
 # Fixed R0 data layout. Validation never instantiates a randomly initialized model.
 from .profile import PARAMETER_SHAPES, MATH_SHA256
 from ..profiles import normalization, settings_for
+from ...image_limits import (legacy_training_grid, pair_aspect_matches,
+                             recipe_training_grid_matches, training_grid)
 
 
 
@@ -153,16 +155,25 @@ def prepared_pair(before: np.ndarray, after: np.ndarray, *, source_sha256: str,
                         reference_identity, color_policy, io_runtime)
 
 
-def downscale_native(native: np.ndarray, long_side: int = 512) -> tuple[np.ndarray, dict]:
-    """Normalize full integer precision before INTER_AREA; no implicit upscaling."""
+def fit_training_grid(source, reference):
+    source_wh = source.shape[1], source.shape[0]
+    reference_wh = reference.shape[1], reference.shape[0]
+    if not pair_aspect_matches(source_wh, reference_wh):
+        raise ValueError("PAIR_GRID_INVALID")
+    return training_grid(*source_wh)
+
+
+def downscale_native(native: np.ndarray, long_side: int = 512, *,
+                     training_hw: tuple[int, int] | None = None) -> tuple[np.ndarray, dict]:
+    """Normalize before INTER_AREA, optionally using the pair's source grid."""
     import cv2
     if not isinstance(native, np.ndarray) or native.ndim != 3 or native.shape[2] != 3 or native.dtype not in (np.uint8, np.uint16):
         raise ValueError("RGB_INTEGER_INPUT_REQUIRED")
     h, w = native.shape[:2]
     if max(h, w) < long_side:
         raise ValueError("UPSCALE_FORBIDDEN")
-    scale = long_side / max(h, w)
-    shape = (max(1, round(w * scale)), max(1, round(h * scale)))
+    target_h, target_w = training_hw if training_hw is not None else legacy_training_grid(w, h, long_side)
+    shape = target_w, target_h
     normalized = native.astype(np.float32) / np.iinfo(native.dtype).max
     resized = cv2.resize(normalized, shape, interpolation=cv2.INTER_AREA)
     # INTER_AREA averages valid integer RGB, but its float32 accumulation can
@@ -170,7 +181,7 @@ def downscale_native(native: np.ndarray, long_side: int = 512) -> tuple[np.ndarr
     # restore the normalized domain before the strict prepared-pair validator.
     np.clip(resized, 0, 1, out=resized)
     return resized, {
-        "native_hw": [h, w], "training_hw": [shape[1], shape[0]],
+        "native_hw": [h, w], "training_hw": [target_h, target_w],
         "interpolation": "INTER_AREA", "normalize_before_resize": True}
 
 
@@ -282,14 +293,17 @@ def _validate_bindings(meta: dict, recipe_kind: str) -> None:
             raise ValueError("DEVELOPMENT_COLOR_POLICY_INVALID")
         if set(geometry) != {"source", "reference"}:
             raise ValueError("RECIPE_GEOMETRY_INVALID")
+        native_sizes = {}
         for name in ("source", "reference"):
             identity = meta[name + "_identity"]
             h, w = identity["shape"][:2]
-            scale = 512 / max(h, w)
-            expected = {"native_hw": [h, w], "training_hw": [max(1, round(h * scale)), max(1, round(w * scale))],
+            native_sizes[name] = (w, h)
+            expected = {"native_hw": [h, w], "training_hw": shape[:2],
                         "interpolation": "INTER_AREA", "normalize_before_resize": True}
-            if max(h, w) < 512 or geometry[name] != expected or expected["training_hw"] != shape[:2]:
+            if max(h, w) < 512 or geometry[name] != expected:
                 raise ValueError("RECIPE_GEOMETRY_INVALID")
+        if not recipe_training_grid_matches(native_sizes["source"], native_sizes["reference"], tuple(shape[:2])):
+            raise ValueError("RECIPE_GEOMETRY_INVALID")
         if any(meta[name + "_identity"]["dtype"] not in {"uint8", "uint16"} for name in ("source", "reference")):
             raise ValueError("DEVELOPMENT_INTEGER_INPUT_REQUIRED")
 

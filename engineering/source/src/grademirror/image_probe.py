@@ -5,9 +5,25 @@ import json
 import os
 from pathlib import Path
 import subprocess
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 from .common import GMError
 from .gm003_supervisor import IO_PY, ROOT
+from .image_limits import pair_aspect_matches, training_grid
+
+_import_headers = ContextVar("desktop_import_headers", default=None)
+
+
+@contextmanager
+def import_headers():
+    """Share the verified header with the caller doing this particular import."""
+    headers = []
+    token = _import_headers.set(headers)
+    try:
+        yield headers
+    finally:
+        _import_headers.reset(token)
 
 
 def inspect_photos(*paths: Path) -> list[dict]:
@@ -37,14 +53,17 @@ def inspect_photos(*paths: Path) -> list[dict]:
         from .preview.startup_fixture import allowed as startup_fixture
         if max(w, h) < 512 and not startup_fixture(info):
             raise GMError("IMAGE_TOO_SMALL", f"图片 {w} × {h}，最长边至少需要 512 像素", 3)
-        info["training_grid"] = [max(1, round(h * 512 / max(w, h))),
-                                 max(1, round(w * 512 / max(w, h)))]
+        info["training_grid"] = list(training_grid(w, h))
+    observed = _import_headers.get()
+    if observed is not None:
+        observed.extend(photos)
     return photos
 
 
 def inspect_pair(source: Path, reference: Path) -> tuple[dict, dict]:
     original, target = inspect_photos(source, reference)
-    if original["training_grid"] != target["training_grid"]:
+    if not pair_aspect_matches((original["width"], original["height"]),
+                               (target["width"], target["height"])):
         raise GMError("PAIR_ASPECT_RATIO_MISMATCH",
             f"原图 {original['width']} × {original['height']}，参考图 "
             f"{target['width']} × {target['height']}。请使用同一张照片、相同构图比例的参考图。", 3)
