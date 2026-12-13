@@ -6,13 +6,13 @@ For normal use, download a [portable edition](DOWNLOAD.en.md). This guide is for
 
 ## Engineering source
 
-The [`engineering/` directory](../engineering/) contains the 533 files of this release's engineering source kit. The internal version is `0.1.0-preview.50`, with this build identity.
+The [`engineering/` directory](../engineering/) contains the 548 files of this release's engineering source kit. The internal version is `0.1.1`, with this build identity.
 
 ```text
-936c1c497980009489a7de4dbda024589a2519247b7ae4788e98aa3b1aa9d7fa
+eeca20f63a32e52a7562ecf0daf249983572f28a57363a8a523383d23d0675a7
 ```
 
-The first public release uses the `v0.1.0` tag. See [BUILD.txt](../engineering/BUILD.txt) and the lockfiles alongside it for the build procedure.
+This release uses the `v0.1.1` tag. See [BUILD.txt](../engineering/BUILD.txt) and the lockfiles alongside it for the build procedure.
 
 ## Prepare and run the build
 
@@ -29,7 +29,7 @@ The entry point builds both CPU and GPU onedir editions and checks the identitie
 
 ## Third-party source and Qt modifications
 
-Download the matching [Source-and-ThirdParty.zip](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.0/GradeMirror-0.1.0-Source-and-ThirdParty.zip). It includes `third-party/USER-QT-BUILD.md`, `Prepare-User-Qt-Build.py`, the pinned Qt source, and notices.
+Download the matching [Source-and-ThirdParty.zip](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Source-and-ThirdParty.zip). It includes `third-party/USER-QT-BUILD.md`, `Prepare-User-Qt-Build.py`, the pinned Qt source, and notices.
 
 The helper's first argument is the complete engineering ZIP in the material bundle's `engineering/` directory. Follow the bundled guide to build and substitute your modified libraries in a separate directory.
 

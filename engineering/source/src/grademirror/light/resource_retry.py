@@ -47,6 +47,8 @@ class ResourceChoice(GMError):
         code="NEEDS_RESOURCE_CHOICE" if routing is not None else receipt["inner_resource"]["code"]
         super().__init__(code,receipt["message"],5)
         self.inner_resource=receipt["inner_resource"]
+        if "failure" in receipt:
+            self.diagnostics = receipt["failure"]
         if routing is not None:
             self.routing=routing
 
@@ -95,6 +97,61 @@ def intent(plan):
                 quality=plan["quality"],operation=plan["operation"],producer=plan["producer"])
 
 
+def gpu_module_stop(store, route):
+    """Read only this request's pre-script refusal. No inference from error text."""
+    from ..common import reject_reparse
+    from ..gm004a_operations import OperationStore
+    from . import portable
+    if route["backend"] != "gpu" or not portable.enabled():
+        return None
+    attempt = OperationStore(store, read_only=True).lookup_request(route["key"], saved_only=True)
+    if not attempt:
+        return None
+    path, spec = attempt
+
+    def record(name):
+        item = path / name
+        reject_reparse(item)
+        if item.is_file() and item.stat().st_size <= 128 * 1024:
+            doc = strict_load(item)
+            if isinstance(doc, dict):
+                return doc
+        return {}
+
+    entry = record("light-entry-error.json")
+    if (entry.get("code") != "LIGHT_DLL_TRUST_UNKNOWN" or entry.get("role") != "gpu"
+            or entry.get("stage") != "numeric_startup" or entry.get("plan_id") != route["plan_id"]):
+        return None
+    cleanup = record("cleanup.json")
+    worker = cleanup.get("worker")
+    if (not isinstance(worker, dict) or Path(worker.get("image_path", "")) != portable.executable("cu124")
+            or any(type(entry.get(k)) is not int or entry[k] <= 0 or entry[k] != worker.get(k)
+                   for k in ("pid", "creation_time"))):
+        return None
+    from ..desktop.support_log import _project
+    detail = _project({k:entry[k] for k in ("code","role","stage","rejected_count","rejected_modules",
+                                             "module_observations") if k in entry})
+    status = record("status.json")
+    settled = record("preview-failure-cleanup.json")
+    closed = record("fit-claim-closed.json")
+    clean = (spec["kind"] == route["operation"] == "fit"
+             and spec["semantics"]["project_path"] == route["project"]
+             and all(row.get(k) == spec[k] for row in (closed,status) for k in ("job_id","attempt_id"))
+             and closed.get("intent_sha256") == spec["intent_sha256"]
+             and status.get("state") == "FAILED" and status.get("error_code") == "COMPUTE_FAILED"
+             and "result_lease" in status and status["result_lease"] is None
+             and settled.get("primary_code") == "COMPUTE_FAILED" and settled.get("cleanup") == "SETTLED"
+             and settled.get("reservation_state") == "FREE" and settled.get("diagnostics") == []
+             and cleanup.get("actual_wait") is True and cleanup.get("owned_processes_exited") is True
+             and cleanup.get("forced_termination") is False and cleanup.get("worker_exit_code") == 1
+             and not any((path / name).exists() for name in
+                         ("compute-result.json", "fit-identity.json", "fit-progress.jsonl", "phase.json"))
+             and not (store / "light-cancel.json").exists())
+    return detail, (dict(stage="numeric_startup", code=entry["code"], shortages=[],
+                         job_id=spec["job_id"], attempt_id=spec["attempt_id"],
+                         science="NOT_STARTED", cleanup="COMPLETE") if clean else None)
+
+
 def prior_intent(path, root, store, key, project, operation, plan):
     prior = Path(path).resolve()
     need(prior.name==RECEIPT and prior.parent.is_relative_to(root/"jobs") and prior.parent!=store,
@@ -106,6 +163,13 @@ def prior_intent(path, root, store, key, project, operation, plan):
          and previous["project"]==str(project) and previous["operation"]==operation and previous["key"]!=key
          and proof["science"]=="NOT_STARTED" and proof["cleanup"]=="COMPLETE"
          and not (prior.parent/"light-cancel.json").exists(), "LIGHT_RETRY_PREDECESSOR_UNPROVED")
+    if proof["stage"]=="numeric_startup" or result["routing"]["reason"]=="GPU_MODULE_BLOCKED":
+        fresh = gpu_module_stop(prior.parent, previous)
+        need(fresh and fresh[1] and all(proof.get(k)==v for k,v in fresh[1].items())
+             and result["routing"]["reason"]=="GPU_MODULE_BLOCKED"
+             and result["routing"]["can_choose_cpu"] is True
+             and plan["selection"]["backend"]=="cpu" and plan["operation"]=="fit"
+             and plan["producer"] is None, "LIGHT_RETRY_GPU_STOP_UNPROVED")
     if proof["stage"]=="pre_probe":
         evidence=prior.parent/f"pre-probe-{previous['cpu_key']}.json"
         saved=strict_load(evidence)

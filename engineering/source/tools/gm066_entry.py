@@ -12,6 +12,22 @@ from grademirror.light import runtime as rt
 from grademirror.light import portable
 from grademirror.light.system import packaged, check_loaded
 
+
+def record_gpu_desktop(directory, role, plan_id=None):
+    """Record a local observation, without desktop names or user paths."""
+    from grademirror.common import reject_reparse
+    from grademirror.winproc import gpu_desktop_status
+    if not (directory.is_absolute() and directory.is_relative_to(rt.data_root()) and directory.is_dir()):
+        return
+    reject_reparse(directory)
+    status = gpu_desktop_status()
+    try:
+        atomic_json(directory/"gpu-desktop.json", dict(role=role, pid=os.getpid(), plan_id=plan_id, **status))
+    except OSError:
+        # A diagnostic write is not a prerequisite for the strict worker checks.
+        pass
+
+
 def preload_solver():
     """Resolve SciPy using Windows version data without a child CMD probe."""
     import platform
@@ -50,6 +66,8 @@ def worker(role,pointer,args):
     else:
         profile=value["numeric_profile"] if category=="numeric" else category
         row=value["environment"][profile]
+        if profile == "cu124" and portable.enabled():
+            record_gpu_desktop(Path(os.environ.get("TEMP","")), role, value.get("plan_id"))
         def r0_stage(stage, module=None):
             if role=="cpu_r0":
                 import time
@@ -71,7 +89,18 @@ def worker(role,pointer,args):
             need(str(Path(mod.__file__).resolve()) in allowed_files,"LIGHT_EXTERNAL_ORIGIN",name)
         if category == "solver":
             preload_solver()
-        check_loaded(allowed_external=allowed_files)
+        try:
+            check_loaded(allowed_external=allowed_files)
+        except GMError as exc:
+            if exc.code == "LIGHT_DLL_TRUST_UNKNOWN":
+                # Bind the failure to this exact worker and plan, before the
+                # science script or any preflight can run.
+                from grademirror.winproc import current_identity
+                who = current_identity() or {}
+                exc.startup_refusal = dict(stage="numeric_startup", role=role,
+                    plan_id=value.get("plan_id"), pid=who.get("pid"),
+                    creation_time=who.get("creation_time"))
+            raise
         r0_stage("dll_trust_verified")
     executable=packaged(ROOT/"tools"/script)
     from grademirror.light.gm085_barrier import preflight
@@ -85,6 +114,9 @@ def worker(role,pointer,args):
 
 def main():
     rt.enable_application()
+    if sys.argv[1:2]==["hdr-gain"] and len(sys.argv)==3:
+        from grademirror.hdr_export import worker as hdr_worker
+        return hdr_worker(Path(sys.argv[2]))
     if sys.argv[1]=="probe":
         _,_,profile,path=sys.argv
         directory = Path(path)
@@ -95,6 +127,8 @@ def main():
             reject_reparse(directory)
         result=directory/"result.json"
         try:
+            if portable.enabled() and profile == "cu124":
+                record_gpu_desktop(directory, "probe")
             if portable.enabled() and profile in ("control", "io"):
                 if profile == "io":
                     from grademirror.engine import group15_codec
@@ -121,8 +155,13 @@ def main():
             if scratch.is_absolute() and scratch.is_dir() and scratch.is_relative_to(rt.data_root()):
                 from grademirror.common import reject_reparse
                 reject_reparse(scratch)
-                atomic_json(scratch/"light-entry-error.json",
-                            dict(code=getattr(error,"code",type(error).__name__),error=str(error)))
+                code = getattr(error, "code", type(error).__name__)
+                record = dict(code=code, error=str(error))
+                if code == "LIGHT_DLL_TRUST_UNKNOWN":
+                    record = dict(code=code, role=sys.argv[2], error="Loaded module could not be verified")
+                    record.update(getattr(error, "diagnostics", {}))
+                    record.update(getattr(error, "startup_refusal", {}))
+                atomic_json(scratch/"light-entry-error.json", record)
             raise
     if sys.argv[1]=="pick-file":
         from grademirror.light.system import packaged

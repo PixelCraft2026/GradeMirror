@@ -97,7 +97,7 @@ class ExplorerFileDrop(QObject):
         if child is None:
             return None
         for role in ("source", "reference"):
-            for target in (window._pane(role), window.materials[role]):
+            for target in (window._pane(role), window.materials[role], window.start_page.tiles[role]):
                 if target.drop_enabled and (child is target or target.isAncestorOf(child)):
                     return role
 

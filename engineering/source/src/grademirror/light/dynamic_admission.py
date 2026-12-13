@@ -9,7 +9,8 @@ from ..cpu_replay.contract import digest, need
 from ..engine.cpu_postprocess.geometry import stripe, workspace_bound
 from ..fine_contract import coefficient_shape, validate_limits
 from ..gpu_resources import render_span
-from ..image_limits import GIB, MAX_IMAGE_BYTES, MAX_PIXELS, MIB, check_geometry
+from ..image_limits import (GIB, MAX_IMAGE_BYTES, MAX_PIXELS, MIB, check_geometry,
+                            pair_aspect_matches, training_grid)
 
 SCHEMA = "gm075-dynamic-admission-v2"
 STEP = 64 * MIB
@@ -27,24 +28,6 @@ HOST_GUARD = (256 * MIB, 256 * MIB)
 
 def round_up(value, unit=STEP):
     return (value + unit - 1) // unit * unit
-
-
-def training_grid(w, h):
-    # Python's ties-to-even round, exactly and without a float intermediate.
-    axis = max(w, h)
-    result = []
-    for n in (h, w):
-        q, remainder = divmod(n * 512, axis)
-        result.append(max(1, q + (2 * remainder > axis or
-                                  2 * remainder == axis and q % 2 == 1)))
-    return tuple(result)
-
-
-def execution_grid(w, h):
-    # The current fit performs this multiplication after division. A rare
-    # exact half-pixel tie can round differently from the header probe.
-    scale = 512 / max(w, h)
-    return tuple(max(1, round(n * scale)) for n in (h, w))
 
 
 @dataclass(frozen=True)
@@ -197,7 +180,7 @@ def model(source, reference, backend, quality, operation):
     need(backend != "mixed" or quality == "fine" and operation != "refine", "MIXED_OPERATION_UNQUALIFIED")
     s = Photo.from_header(source, output=True)
     r = Photo.from_header(reference)
-    need(s.grid == r.grid, "PAIR_ASPECT_RATIO_MISMATCH")
+    need(pair_aspect_matches((s.width, s.height), (r.width, r.height)), "PAIR_ASPECT_RATIO_MISMATCH")
     if backend == "cpu":
         need(s.pixels <= CPU_PIXELS, "CPU_NATIVE_GEOMETRY_SCOPE")
     if backend == "mixed":
@@ -372,8 +355,6 @@ def model(source, reference, backend, quality, operation):
     notes = []
     if backend in ("cpu", "mixed") and max(s.width, s.height) > CPU_AXIS:
         notes.append("OUTSIDE_REAL_WITNESS_AXIS_SCOPE")
-    if trains and any(execution_grid(photo.width, photo.height) != photo.grid for photo in (s, r)):
-        notes.append("HEADER_AND_FIT_GRID_ROUNDING_DIVERGENCE")
     if core and work > 512 * MIB:
         notes.append("PREVIEW21_CPU_WORKSPACE_CAP")
     result = dict(schema=SCHEMA, backend=backend, quality=quality, operation=operation,
@@ -385,6 +366,9 @@ def model(source, reference, backend, quality, operation):
                   proposed_job_caps=role_caps,
                   structural_notes=notes,
                   startup={name: max(row[name] for row in rows) for name in limits})
+    if source.get("hdr_gain_map"):
+        from ..hdr_export import worker_budget
+        result["hdr_worker_bytes"] = worker_budget(s.pixels)
     result["capacity_id"] = digest(result)
     return result
 

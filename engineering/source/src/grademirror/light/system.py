@@ -79,7 +79,8 @@ def signed(path, publisher):
                for trust,signer in checks)
 
 
-def check_loaded(*, allowed_external=None):
+def check_loaded(*, allowed_external=None, allow_desktop_extensions=False):
+    from concurrent.futures import ThreadPoolExecutor
     from ..cpu_replay.runtime import loaded_binary_paths
     win=windows_root()
     snapshot=loaded_binary_paths()
@@ -87,10 +88,12 @@ def check_loaded(*, allowed_external=None):
     result=[]
     unknown=[]
     rejected=[]
+    observations=[]
+    bundled=[]
     for name in snapshot["paths"]:
         p=Path(name).resolve()
         if p.is_relative_to(ROOT):
-            packaged(p)
+            bundled.append(p)
             status="PACKAGE_SHA256"
         elif str(p) in (allowed_external or {}):
             row=allowed_external[str(p)]
@@ -100,13 +103,43 @@ def check_loaded(*, allowed_external=None):
             authority=system_scope(p,win)
             if not authority or not signed(p,authority):
                 unknown.append(str(p))
+                if (not authority and p.name.casefold()=="audiodevprops2.dll"
+                        and not observations):
+                    from .windows_trust import audio_observation
+                    evidence=audio_observation(Path(name),win)
+                    if evidence:
+                        observations.append(evidence)
                 rejected.append(dict(file_name=p.name, scope='system32' if p.parent==win/'System32' else 'other',
                                      reason='OFFLINE_SIGNATURE_REJECTED' if authority else 'OUTSIDE_COMPONENT_SCOPE'))
                 continue
             status="WINDOWS_OFFLINE_SIGNATURE"
         result.append(dict(name=p.name,source=status))
+    # Validate all bundled modules from this snapshot before any success
+    # path, including the desktop-only extension case. Never reuse a prior
+    # snapshot or cache a signature. Windows signer checks stay serial.
+    if len(bundled) >= 16:
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            for _ in pool.map(packaged, bundled):
+                pass
+    else:
+        for path in bundled:
+            packaged(path)
     if unknown:
-        error = GMError("LIGHT_DLL_TRUST_UNKNOWN", ", ".join(sorted(unknown, key=str.casefold)), 7)
+        # The portable GUI may host input methods and other desktop extensions.
+        # Workers and the CLI retain the default strict check.
+        if allow_desktop_extensions and len(rejected) <= 64 and all(
+            row["reason"] == "OUTSIDE_COMPONENT_SCOPE" and row["file_name"] for row in rejected
+        ):
+            names = sorted({row["file_name"] for row in rejected}, key=str.casefold)
+            result.extend(dict(name=name, source="DESKTOP_EXTENSION") for name in names)
+            for module in result:
+                if (observations and module["source"]=="DESKTOP_EXTENSION"
+                        and module["name"].casefold()=="audiodevprops2.dll"):
+                    module["observation"]=observations[0]
+            return result
+        error = GMError("LIGHT_DLL_TRUST_UNKNOWN", "Loaded module verification failed", 7)
         error.diagnostics = dict(rejected_modules=rejected[:64], rejected_count=len(rejected))
+        if observations:
+            error.diagnostics["module_observations"]=observations
         raise error
     return result

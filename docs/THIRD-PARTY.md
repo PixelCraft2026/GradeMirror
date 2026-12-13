@@ -13,12 +13,13 @@ GradeMirror自有代码及本仓库新增说明采用 [AGPL-3.0-only](../LICENSE
 
 ## 同版完整材料
 
-下载 [GradeMirror-0.1.0-Source-and-ThirdParty.zip](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.0/GradeMirror-0.1.0-Source-and-ThirdParty.zip)，可取得：
+下载 [GradeMirror-0.1.1-Source-and-ThirdParty.zip](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Source-and-ThirdParty.zip)，可取得：
 
-- 本版 533 项完整工程源码 ZIP，位于 `engineering/`。
+- 本版 548 项完整工程源码 ZIP，位于 `engineering/`。
 - Qt、ExifTool及其它已随版提供的对应源码、许可和通知；精确成员见 `third-party/ATTACHMENTS.json`。
 - Qt库修改与独立构建指引，见 `third-party/USER-QT-BUILD.md`。
 - Microsoft、Intel及NVIDIA的原许可和随版分发说明。
+- GMNet 网络和真实照片权重的 MIT 许可，见 `third-party/GMNet-LICENSE.txt`。
 - 本版构建清单、便携 ZIP 成员映射与材料校验和。
 
 完整第三方源码归档集中在此Release附件中，没有重复塞进Git仓库。GitHub自动生成的Source code (zip/tar.gz)只是仓库快照，不包含这份材料包的全部内容。

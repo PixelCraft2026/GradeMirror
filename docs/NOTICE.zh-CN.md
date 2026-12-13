@@ -1,4 +1,4 @@
-# GradeMirror 0.1.0 · 首次预览版通知
+# GradeMirror 0.1.1 · 发布通知
 
 简体中文 · [English original](../NOTICE)
 
@@ -8,6 +8,8 @@
 
 官方下载免费。AGPL 允许商业使用和收费。本通知不增加仅限非商业使用的限制。另行授予的商业许可仅涵盖项目所有者有权授权的部分，第三方组件仍适用各自的条款。
 
-原通知中的工程快照标为内部版本 `0.1.0-preview.48`、共 533 项文件。本次公开版的构建编号及下载信息见[发布说明](RELEASE-v0.1.0.md)及[构建指南](BUILD.md)。
+本版工程源码包共 548 项文件。本次公开版的构建编号及下载信息见[发布说明](RELEASE-v0.1.1.md)及[构建指南](BUILD.md)。
 
 对应的第三方源码、通知及修改和构建素材随同版 Source-and-ThirdParty 附件提供。请参阅[第三方材料说明](THIRD-PARTY.md)和[构建指南](BUILD.md)。随附组件不代表厂商背书。
+
+GMNet 网络和权重由 qtlark 和贡献者提供，采用 [MIT 许可](../engineering/source/models/gmnet/LICENSE)。

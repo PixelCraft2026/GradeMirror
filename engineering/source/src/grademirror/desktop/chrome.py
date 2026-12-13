@@ -8,28 +8,28 @@ from PySide6.QtWidgets import QFrame,QHBoxLayout,QLabel,QMenu,QMenuBar,QMessageB
 from .branding import app_icon,mark_icon,configure_taskbar
 
 CHROME_STYLE='''
-QFrame#gmChrome { background:#292A2D; border-bottom:1px solid #45484E; }
-QMenuBar {background:#292A2D; color:#E3E5E8; padding:0; spacing:0; font-size:13px;}
+QFrame#gmChrome { background:#202225; border-bottom:1px solid #45484E; }
+QMenuBar {background:#202225; color:#E3E5E8; padding:0; spacing:0; font-size:13px;}
 QMenuBar::item {background:transparent; padding:7px 9px; margin:0; border:1px solid transparent;}
 QMenuBar::item:selected {background:#41444A;}
 QMenuBar::item:pressed {background:#303236; border-color:#45484E;}
 QMenu {background:#303236; color:#E3E5E8; border:1px solid #45484E; padding:5px 0;}
 QMenu::item {padding:5px 30px 5px 12px; min-width:225px; border:1px solid transparent;}
-QMenu::item:selected {background:#41444A; border-color:#A9BDE8;}
+QMenu::item:selected {background:#41444A; border-color:#F3CA90;}
 QMenu::item:disabled {color:#858990;}
 QMenu::separator {height:1px; background:#45484E; margin:5px 10px;}
 QMenu::icon {padding-left:8px;}
-QDialog {background:#292A2D;}
+QDialog {background:#202225;}
 QToolButton#gmTool {background:transparent; border:1px solid transparent; border-radius:4px; padding:3px 7px; color:#C9CED7;}
 QToolButton#gmTool:hover {background:#30353D;}
-QToolButton#gmTool:focus {border-color:#A9BDE8;}
+QToolButton#gmTool:focus {border-color:#F3CA90;}
 QToolButton#gmTool:disabled {color:#858990;}
-QToolButton#gmCaption {background:transparent; border:none; border-radius:0; padding:0;}
+QToolButton#gmCaption,QToolButton#gmClose {background:transparent; border:none; border-radius:0; padding:0;}
 QToolButton#gmCaption:hover,QToolButton#gmCaption[nativeHover="true"] {background:#41444A;}
 QToolButton#gmCaption:pressed {background:#50535B;}
 QToolButton#gmClose:hover {background:#C42B1C;}
 QToolButton#gmClose:pressed {background:#A92216;}
-QToolButton#gmCaption:focus,QToolButton#gmClose:focus {border:1px solid #A9BDE8;}
+QToolButton#gmCaption:focus,QToolButton#gmClose:focus {border:1px solid #F3CA90;}
 '''
 
 class DocumentLabel(QLabel):
@@ -47,7 +47,7 @@ class DocumentLabel(QLabel):
 class CaptionButton(QToolButton):
     def __init__(self,window,kind):
         super().__init__();self.host_window=window;self.kind=kind
-        self.setObjectName('gmClose' if kind=='close' else 'gmCaption');self.setFixedSize(46,36)
+        self.setObjectName('gmClose' if kind=='close' else 'gmCaption');self.setFixedSize(46,40)
         self.setProperty('nativeHover',False);self.setFocusPolicy(Qt.StrongFocus)
         set_text(self, {'minimize':tr('最小化'),'maximize':tr('最大化或还原'),'close':tr('关闭')}[kind], 'setAccessibleName')
         set_text(self, bound_text(self,'setAccessibleName'), 'setToolTip')
@@ -57,17 +57,21 @@ class CaptionButton(QToolButton):
         if self.kind=='minimize':p.drawLine(x-5,y,x+5,y)
         elif self.kind=='close':p.drawLine(x-5,y-5,x+5,y+5);p.drawLine(x+5,y-5,x-5,y+5)
         elif self.host_window.isMaximized():
-            p.drawRect(x-3,y-5,8,8);p.fillRect(x-5,y-3,8,8,QColor('#41444A') if self.underMouse() else QColor('#292A2D'));p.drawRect(x-5,y-3,8,8)
+            p.drawRect(x-3,y-5,8,8);p.fillRect(x-5,y-3,8,8,QColor('#41444A') if self.underMouse() else QColor('#202225'));p.drawRect(x-5,y-3,8,8)
         else:p.drawRect(x-5,y-5,10,10)
         p.end()
 
 class TitleBar(QFrame):
     def __init__(self,window,commands):
-        super().__init__();self.host_window=window;self.setObjectName('gmChrome');self.setFixedHeight(36)
+        super().__init__();self.host_window=window;self.setObjectName('gmChrome');self.setFixedHeight(40)
         layout=QHBoxLayout(self);layout.setContentsMargins(10,0,0,0);layout.setSpacing(3)
         self.brand=QLabel();self.brand.setFixedSize(22,22);set_text(self.brand, 'GradeMirror', 'setToolTip')
         self.brand.setPixmap(mark_icon().pixmap(QSize(22,22),window.devicePixelRatioF()))
-        layout.addWidget(self.brand);layout.addSpacing(5)
+        layout.addWidget(self.brand)
+        self.wordmark = QLabel('GradeMirror')
+        self.wordmark.setStyleSheet('color:#F1F2F3;font-weight:600;font-size:14px;')
+        layout.addWidget(self.wordmark)
+        layout.addSpacing(18)
         self.menus=QMenuBar();self.menus.setNativeMenuBar(False);self.menus.setSizePolicy(QSizePolicy.Maximum,QSizePolicy.Expanding)
         self.menus.setObjectName('gm.menubar');layout.addWidget(self.menus)
         table=[(tr('文件'),['new','open',None,'source','reference',None,'save','export',None,'exit']),
@@ -117,7 +121,8 @@ class TitleBar(QFrame):
     def update_document(self):
         w=self.host_window
         name=w.project_path.stem if w.project_path and w.project else tr('新的仿色')
-        title=name+' · GradeMirror';set_text(self.document, title)
+        title=name+' · GradeMirror'
+        set_text(self.document, name if w.project_path and w.project else '')
         set_text(self.document, str(w.project_path) if w.project_path and w.project else title, 'setToolTip')
         if w.windowTitle()!=title:set_text(w, title, 'setWindowTitle')
         maximized=w.isMaximized()
@@ -137,7 +142,7 @@ class TitleBar(QFrame):
         local=self.mapFrom(self.host_window,point)
         if not self.rect().contains(local):return False
         child=self.childAt(local)
-        return child is None or child is self.document
+        return child is None or child in (self.document, self.wordmark, self.brand)
 
     def install_native(self):
         from .windows_chrome import WindowsChrome

@@ -3,7 +3,7 @@ import sys
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QTimer, Qt
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QApplication, QComboBox, QDialog, QFormLayout, QLabel, QMessageBox, QPushButton
 from ..common import GMError, atomic_json
@@ -43,6 +43,7 @@ class Workbench(MainWindow):
             self._explorer_drop=ExplorerFileDrop(self)
         self._offline=manifest().get("bundled_roles") is not None
         self._device_summary=None
+        self._desktop_extensions=()
         self._cpu_once=False
         self._retry_once=None
         self.chrome.menus.removeAction(self._adaptive_action)
@@ -60,6 +61,8 @@ class Workbench(MainWindow):
         help_menu.aboutToShow.connect(lambda: relink.setEnabled(
             not self.busy and self.binding is None and self.project_path is not None))
         self._environment_action=action
+        self.device_button.clicked.connect(action.trigger)
+        set_text(self.device_button, tr("设备与运行状态…") if self._offline else tr("计算环境…"), "setAccessibleName")
         self._preview_eta=None
         self._preview_eta_timer=QTimer(self)
         self._preview_eta_timer.setInterval(250)
@@ -83,18 +86,41 @@ class Workbench(MainWindow):
 
         def work():
             row=self.backend.device_overview()
-            check_loaded()
-            return row
+            checked = check_loaded(allow_desktop_extensions=self._offline and portable.enabled())
+            names = tuple(module["name"] for module in checked if module["source"] == "DESKTOP_EXTENSION")
+            return row, names, [m["observation"] for m in checked if m.get("observation")]
 
-        def finished(row,error):
+        def finished(result,error):
             if self._closing:
                 return
+            row, names, observations = result if not error else (None, (), [])
             self.backend.runtime_problem=str(error) if error else None
             self._device_summary=row
-            self._log("light_runtime_checked",trust="UNKNOWN" if error else "VERIFIED",science=0,
+            self._desktop_extensions=names
+            if error:
+                trust, status = "UNKNOWN", str(error)
+            elif names:
+                trust = "DESKTOP_EXTENSIONS"
+                status = tr("已检测到界面扩展，仿色时将独立检查计算环境。")
+            else:
+                trust, status = "VERIFIED", detection_text(row["device"])
+            self._log("light_runtime_checked",trust=trust,science=0,
+                      **({"module_observations":observations} if observations else {}),
                       device_status=row["device"]["state"] if row else None)
-            if not self.busy and self.project is None:
-                set_text(self.status_label,str(error) if error else detection_text(row["device"]))
+            device = row["device"] if row else {}
+            state = device.get("state")
+            if state == "NVIDIA_DEVICE_SELECTED":
+                caption = device["device"]["name"]
+            elif state == "CPU_EDITION":
+                caption = tr("CPU 离线版")
+            else:
+                caption = tr("检查设备")
+            set_text(self.device_button, caption)
+            set_text(self.device_button, status, "setToolTip")
+            self.device_button.show()
+            if (error or names or state not in ("CPU_EDITION", "NVIDIA_DEVICE_SELECTED")) and (
+                    not self.busy and self.project is None and self.start_page.isVisible()):
+                set_text(self.status_label, status)
             if callback:
                 callback()
 
@@ -140,6 +166,8 @@ class Workbench(MainWindow):
             memory=row["memory"]
             text=tr("{0} · Windows {1} · {2}\n可用 RAM {3} · 提交余量 {4}\n{5}",row["version"],row["windows_build"],row["cpu"],
                     gib(memory["physical"]["available_bytes"]),gib(memory["commit"]["headroom_bytes"]),detection_text(row["device"]))
+            if self._desktop_extensions:
+                text += "\n" + tr("界面扩展 · {0}", ", ".join(self._desktop_extensions))
             last=self.backend.last_plan
             if last:
                 selected=last["selection"]
@@ -167,7 +195,62 @@ class Workbench(MainWindow):
         self.backend.clear_choice(active.request_key)
         return super()._end_active(active)
 
+    def _module_refusal(self, exc, detail):
+        routing = getattr(exc, "routing", {})
+        cpu_allowed = (routing.get("reason") == "GPU_MODULE_BLOCKED"
+                       and routing.get("can_choose_cpu") is True and routing.get("operation") == "fit")
+        epoch, project, key = self._epoch, self.project_path, self.replay_key
+        if detail.get("module_observations"):
+            message = tr("GPU 后台检测到 Nahimic 音效组件，无法确认兼容性。")
+        else:
+            message = tr("GPU 后台检测到无法验证的组件。")
+        self._log("error", code="LIGHT_DLL_TRUST_UNKNOWN", failure=detail, can_choose_cpu=cpu_allowed)
+        set_text(self.status_label, message)
+        self._sync_controls()
+
+        def current():
+            return (not self._closing and self._epoch == epoch and self.project_path == project
+                    and self.replay_key == key and not self.busy and not self.binding)
+
+        def offer():
+            if not current():
+                return
+            prompt = QMessageBox(self)
+            prompt.setObjectName("gpuModuleNotice")
+            prompt.setWindowTitle(str(tr("GPU 启动受阻")))
+            prompt.setTextFormat(Qt.PlainText)
+            prompt.setText(str(message))
+            if cpu_allowed:
+                prompt.setInformativeText(str(tr("仿色尚未开始。可以仅本次改用 CPU，设备偏好将保持不变。")))
+                cpu = prompt.addButton(str(tr("本次使用 CPU（较慢）")), QMessageBox.ButtonRole.ActionRole)
+            else:
+                prompt.setInformativeText(str(tr("已在本机记录检查结果。当前任务无法直接改用 CPU。")))
+                cpu = None
+            log = prompt.addButton(str(tr("导出诊断日志…")), QMessageBox.ButtonRole.ActionRole)
+            cancel = prompt.addButton(QMessageBox.StandardButton.Cancel)
+            prompt.setDefaultButton(cancel)
+            prompt.exec()
+            if not current():
+                return
+            if prompt.clickedButton() is log:
+                self._choose_export_log()
+            elif (cpu is not None and prompt.clickedButton() is cpu and routing["request_key"] == key
+                  and self.project and self.project.get("metadata_only") and not self.project.get("read_only")):
+                self._cpu_once = True
+                self._retry_once = routing["retry"]["path"]
+                try:
+                    self._process_new_clicked()
+                finally:
+                    self._cpu_once = False
+                    self._retry_once = None
+
+        QTimer.singleShot(0, offer)
+
     def _error(self, action, exc):
+        detail = getattr(exc, "diagnostics", None)
+        if (not self._closing and detail and detail.get("code") == "LIGHT_DLL_TRUST_UNKNOWN"
+                and detail.get("stage") == "numeric_startup" and detail.get("role") == "gpu"):
+            return self._module_refusal(exc, detail)
         if getattr(exc, "code", None) == "MIXED_RESULT_PENDING_PUBLICATION":
             set_text(self.status_label,tr("结果待发布。再次点击处理按钮可重试发布。"))
             self._log("light_publication_pending",request_key=exc.request_key)

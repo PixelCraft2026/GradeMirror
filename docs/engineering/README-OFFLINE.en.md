@@ -1,4 +1,4 @@
-# GradeMirror preview.50 · Windows x64 portable edition
+# GradeMirror 0.1.1 · Windows x64 portable edition
 
 English · [简体中文原文](../../engineering/source/README-%E7%A6%BB%E7%BA%BF.md)
 

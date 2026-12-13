@@ -22,6 +22,41 @@ def check_geometry(width, height):
                       f"{MAX_PIXELS:,} 像素（2.1 亿）", 3)
 
 
+def training_grid(width, height, long_side=512):
+    """Return (height, width) with exact ties-to-even rounding."""
+    axis = max(width, height)
+    result = []
+    for size in (height, width):
+        whole, remainder = divmod(size * long_side, axis)
+        round_up = 2 * remainder > axis or (2 * remainder == axis and whole % 2 == 1)
+        result.append(max(1, whole + round_up))
+    return tuple(result)
+
+
+def pair_aspect_matches(source_wh, reference_wh):
+    """Accept the existing grid matches and one pixel of export rounding."""
+    if training_grid(*source_wh) == training_grid(*reference_wh):
+        return True
+    source_axis = max(source_wh)
+    reference_axis = max(reference_wh)
+    # Compare both normalized dimensions at the smaller image's long edge.
+    # The cross-multiplied one-pixel threshold is the larger long edge.
+    return all(abs(s * reference_axis - r * source_axis) <= max(source_axis, reference_axis)
+               for s, r in zip(source_wh, reference_wh))
+
+
+def legacy_training_grid(width, height, long_side=512):
+    scale = long_side / max(width, height)
+    return tuple(max(1, round(size * scale)) for size in (height, width))
+
+
+def recipe_training_grid_matches(source_wh, reference_wh, grid):
+    """Validate a source-aligned grid or the common grid in an older recipe."""
+    if grid == training_grid(*source_wh) and pair_aspect_matches(source_wh, reference_wh):
+        return True
+    return grid == legacy_training_grid(*source_wh) == legacy_training_grid(*reference_wh)
+
+
 def available_memory():
     class Memory(ctypes.Structure):
         _fields_ = [("length", ctypes.c_ulong), ("load", ctypes.c_ulong)] + [

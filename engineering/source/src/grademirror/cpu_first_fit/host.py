@@ -6,6 +6,7 @@ from pathlib import Path
 from ..common import atomic_json, strict_load
 from ..cpu_replay.contract import need, binding
 from ..cpu_replay import runtime, lifecycle
+from ..image_limits import pair_aspect_matches
 from .contract import E
 from ..adaptive_execution.first_host import record_decode as _application_decode
 
@@ -43,9 +44,9 @@ def _headers(host):
     if host.sem.get('first_fit'):
         reference=codec.inspect_reference(host.sem['reference_path'],strict_group15=False,development_pair=True)
         need(reference['format'] in ('JPEG','PNG') and reference['bits']==8 and max(reference['height'],reference['width'])>=512,'FIRST_FIT_REFERENCE_FORMAT')
-        def grid(h):
-            return [max(1,round(h['height']*512/max(h['height'],h['width']))),max(1,round(h['width']*512/max(h['height'],h['width'])))]
-        need(grid(source)==grid(reference),'FIRST_FIT_TRAINING_GRID_MISMATCH')
+        need(pair_aspect_matches((source["width"], source["height"]),
+                                 (reference["width"], reference["height"])),
+             "FIRST_FIT_TRAINING_GRID_MISMATCH")
     def metadata(header):
         if header is None:return None
         # ICC raw bytes stay inside the IO host; the declared header identity

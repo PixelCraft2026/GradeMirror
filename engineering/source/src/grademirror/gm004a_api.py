@@ -970,7 +970,7 @@ def _release_legacy(store_root: Path, job_id: str, attempt_id: str, binding: dic
 def export(store_root: Path, job_id: str, attempt_id: str, binding: dict,
            destination: Path, *, alpha: float, format: str | None,
            bit_depth: int | None, icc_policy: str | None,
-           request_key: str | None = None, export_root: Path | None = None):
+           request_key: str | None = None, export_root: Path | None = None, encoding=None):
     if binding.get('backend_id') == 'r0-cpu-portable-v1':
         from .cpu_replay.api import export as portable_export
         return portable_export(store_root, job_id, attempt_id, binding, destination,
@@ -998,12 +998,15 @@ def export(store_root: Path, job_id: str, attempt_id: str, binding: dict,
     if session_spec_for_path.get("mode") in {"development_pair", "group15"}:
         source_format = {"TIFF": "tiff", "PNG": "png", "JPEG": "jpeg",
                          "WEBP": "webp", "BMP": "bmp"}.get(source_decode["info"]["format"])
-        if (format, bit_depth) != (source_format, source_decode["info"]["bits"]):
+        from .export_options import resolve
+        output_fmt, output_bits, _ = resolve(source_format, source_decode["info"]["bits"], encoding,
+                                              hdr=bool(source_decode["info"].get("hdr_gain_map")))
+        if (format, bit_depth) != (output_fmt, output_bits):
             raise GMError("EXPORT_SOURCE_FORMAT_MISMATCH",
                 "Output format and bit depth must match the source image", 2)
         suffixes = {"tiff": {".tif", ".tiff"}, "png": {".png"},
                     "jpeg": {".jpg", ".jpeg"}, "webp": {".webp"}, "bmp": {".bmp"}}
-        if destination.suffix.lower() not in suffixes[source_format]:
+        if destination.suffix.lower() not in suffixes[format]:
             raise GMError("EXPORT_DESTINATION_EXTENSION_MISMATCH",
                 "Output filename extension must match the source format", 2)
     icc_hash = source_decode["info"]["color"]["icc_sha256"]
@@ -1021,7 +1024,10 @@ def export(store_root: Path, job_id: str, attempt_id: str, binding: dict,
     key = request_key or str(uuid.uuid4())
     prior = ops.lookup_request(key,saved_only=True)
     prior_semantics = prior[1]['semantics'] if prior else None
-    metadata_policy=policy_for_export_key(session_spec_for_path['source_path'],semantic['source_sha256'],prior=prior_semantics)
+    if encoding is not None:
+        semantic["encoding"] = encoding
+    derivative = encoding is not None and (source_decode["info"]["format"].lower() != format or source_decode["info"].get("hdr_gain_map"))
+    metadata_policy={} if derivative else policy_for_export_key(session_spec_for_path['source_path'],semantic['source_sha256'],prior=prior_semantics)
     semantic.update(metadata_policy)
     path, spec, accepted = ops.begin("export", semantic, key)
     if not accepted["idempotent_hit"] and destination.exists():
@@ -1054,6 +1060,8 @@ def export(store_root: Path, job_id: str, attempt_id: str, binding: dict,
     owner = host = None
     started = time.monotonic()
     export_seconds = 300 if binding.get('backend_id') is not None else session_spec_for_path.get("operation_seconds", 120)
+    if encoding and encoding["range"] == "hdr":
+        export_seconds = 1200
     try:
         ops.transition(export_job, export_attempt, "RUNNING", "preflight",
                        "EXPORT_PREFLIGHT", owner=current_identity())
@@ -1070,6 +1078,8 @@ def export(store_root: Path, job_id: str, attempt_id: str, binding: dict,
                 "width": source_decode["identity"]["shape"][1],
                 "height": source_decode["identity"]["shape"][0],
                 "operation_job_id": export_job, "operation_attempt_id": export_attempt}
+            if encoding is not None:
+                export_req["encoding"] = encoding
             export_req.update(metadata_policy)
             if binding.get('backend_id') is not None:
                 from .hybrid_replay.contract import versions

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ctypes as c
 import os
+from pathlib import Path
 import subprocess
 import time
 from ctypes import wintypes as w
@@ -84,7 +85,7 @@ class STARTUPINFOEX(c.Structure):
     _fields_ = [("info", STARTUPINFO), ("attributes", c.c_void_p)]
 
 
-def _job_startup(job_handle):
+def _extended_startup(job_handle, disable_extensions):
     init = k.InitializeProcThreadAttributeList
     init.argtypes = [c.c_void_p, DWORD, DWORD, c.POINTER(SIZE_T)]
     init.restype = w.BOOL
@@ -94,22 +95,28 @@ def _job_startup(job_handle):
     delete = k.DeleteProcThreadAttributeList
     delete.argtypes = [c.c_void_p]
     delete.restype = None
+    attributes = []
+    if job_handle:
+        attributes.append((0x0002000D, (HANDLE * 1)(job_handle)))  # JOB_LIST
+    if disable_extensions:
+        # PROC_THREAD_ATTRIBUTE_MITIGATION_POLICY, EXTENSION_POINT_DISABLE_ALWAYS_ON.
+        attributes.append((0x00020007, c.c_uint64(1 << 32)))
     needed = SIZE_T()
-    init(None, 1, 0, c.byref(needed))
+    init(None, len(attributes), 0, c.byref(needed))
     if not needed.value:
         _err("InitializeProcThreadAttributeList size")
     storage = c.create_string_buffer(needed.value)
-    if not init(storage, 1, 0, c.byref(needed)):
+    if not init(storage, len(attributes), 0, c.byref(needed)):
         _err("InitializeProcThreadAttributeList")
-    handles = (HANDLE * 1)(job_handle)
-    if not update(storage, 0, 0x0002000D, handles, c.sizeof(handles), None, None):
-        error = c.get_last_error()
-        delete(storage)
-        raise c.WinError(error)
+    for key, value in attributes:
+        if not update(storage, 0, key, c.byref(value), c.sizeof(value), None, None):
+            error = c.get_last_error()
+            delete(storage)
+            raise c.WinError(error)
     startup = STARTUPINFOEX()
     startup.info.cb = c.sizeof(startup)
     startup.attributes = c.cast(storage, c.c_void_p)
-    return startup, storage, handles, delete
+    return startup, storage, attributes, delete
 
 
 class PROCESS_INFORMATION(c.Structure):
@@ -287,7 +294,73 @@ def terminate_verified(identity: dict, code: int = 99):
         close(h)
 
 
+def _desktop_api():
+    from .light.system import windows_root
+    user = c.WinDLL(str(windows_root() / "System32" / "user32.dll"), use_last_error=True)
+    user.CreateDesktopW.argtypes = [w.LPCWSTR, w.LPCWSTR, c.c_void_p, DWORD, DWORD, c.c_void_p]
+    user.CreateDesktopW.restype = HANDLE
+    user.CloseDesktop.argtypes = [HANDLE]
+    user.CloseDesktop.restype = w.BOOL
+    user.GetThreadDesktop.argtypes = [DWORD]
+    user.GetThreadDesktop.restype = HANDLE
+    user.GetUserObjectInformationW.argtypes = [HANDLE, c.c_int, c.c_void_p, DWORD, c.POINTER(DWORD)]
+    user.GetUserObjectInformationW.restype = w.BOOL
+    return user
+
+
+def _new_gpu_desktop():
+    """One non-inheritable desktop per GPU job. Never switch the input desktop."""
+    import threading
+    import uuid
+    name = "GMGPU" + uuid.uuid4().hex
+    user = _desktop_api()
+    created = []
+
+    def create():
+        # Keep desktop association changes away from the Qt and launcher threads.
+        # READOBJECTS | CREATEWINDOW | WRITEOBJECTS, no cross-account hooks.
+        handle = user.CreateDesktopW(name, None, None, 0, 0x83, None)
+        created.append((handle, c.get_last_error()))
+
+    thread = threading.Thread(target=create, name="GMDesktopCreate")
+    thread.start()
+    thread.join()
+    if not created or not created[0][0]:
+        raise c.WinError(created[0][1] if created else 8)
+    return user, created[0][0], name
+
+
+def gpu_desktop_status():
+    """Observe the worker's own thread. These facts never grant DLL trust."""
+    import re
+    info = STARTUPINFO()
+    k.GetStartupInfoW.argtypes = [c.POINTER(STARTUPINFO)]
+    k.GetStartupInfoW.restype = None
+    k.GetStartupInfoW(c.byref(info))
+    name = (info.lpDesktop or "").split("\\")[-1]
+    if not re.fullmatch("GMGPU[0-9a-f]{32}", name):
+        return {"desktop_state": "STANDARD"}
+    try:
+        user = _desktop_api()
+        # A borrowed handle for the current thread must not be closed.
+        desk = user.GetThreadDesktop(k.GetCurrentThreadId())
+        buf = c.create_unicode_buffer(256)
+        length, active = DWORD(), w.BOOL()
+        if (not desk or not user.GetUserObjectInformationW(desk, 2, buf, c.sizeof(buf), c.byref(length))
+                or not user.GetUserObjectInformationW(desk, 6, c.byref(active), c.sizeof(active), c.byref(length))):
+            return {"desktop_state": "UNVERIFIED", "winerror": c.get_last_error()}
+        matched = buf.value == name
+        return dict(desktop_state="ISOLATED" if matched and not active.value else "MISMATCH",
+                    desktop_matched=matched, input_desktop=bool(active.value))
+    except OSError as error:
+        return {"desktop_state": "UNVERIFIED", "winerror": error.winerror}
+
+
 class OwnedJob:
+    # The CPU host broker wraps a duplicated job handle via __new__.
+    # Only an instance that creates a GPU desktop owns a handle to close.
+    _gpu_desktop = None
+
     def __init__(self, ram_limit_bytes: int):
         self.handle = k.CreateJobObjectW(None, None)
         if not self.handle:
@@ -326,11 +399,23 @@ class OwnedJob:
                 launch_trace(stage, fields)
 
         attributes = None
-        if atomic_job:
-            si, storage, handles, delete = _job_startup(self.handle)
+        from .light import portable
+        disable_extensions = portable.enabled() and Path(argv[0]) == portable.executable("cu124")
+        if atomic_job or disable_extensions:
+            si, storage, attribute_values, delete = _extended_startup(
+                self.handle if atomic_job else None, disable_extensions)
             attributes = storage
             flags |= 0x00080000  # EXTENDED_STARTUPINFO_PRESENT
         try:
+            if disable_extensions:
+                try:
+                    self._gpu_desktop = _new_gpu_desktop()
+                except (OSError, RuntimeError) as error:
+                    # Some sessions deny desktop creation. Preserve the original
+                    # extension mitigation and all module checks in that case.
+                    trace("gpu_desktop_unavailable", winerror=getattr(error, "winerror", None))
+                else:
+                    si.info.lpDesktop = self._gpu_desktop[2]
             trace("create_before", flags=flags, atomic_job=atomic_job)
             created = k.CreateProcessW(argv[0], command, None, None, False,
                                        flags, c.cast(environment, c.c_void_p) if environment is not None else None, cwd,
@@ -339,6 +424,8 @@ class OwnedJob:
         finally:
             if attributes is not None:
                 delete(attributes)
+            if not pi.hProcess:
+                self._close_gpu_desktop()
         if not created:
             trace("create_failed", winerror=create_error)
             raise c.WinError(create_error)
@@ -386,6 +473,7 @@ class OwnedJob:
                     pass
             finally:
                 close(pi.hProcess)
+                self._close_gpu_desktop()
             raise
         finally:
             close(pi.hThread)
@@ -513,6 +601,13 @@ class OwnedJob:
                 return False
             time.sleep(.01)
 
+    def _close_gpu_desktop(self):
+        if self._gpu_desktop is not None:
+            user, handle, _ = self._gpu_desktop
+            if not user.CloseDesktop(handle):
+                _err("CloseDesktop")
+            self._gpu_desktop = None
+
     def close(self):
         if self.child:
             close(self.child)
@@ -520,3 +615,4 @@ class OwnedJob:
         if self.handle:
             close(self.handle)
             self.handle = None
+        self._close_gpu_desktop()

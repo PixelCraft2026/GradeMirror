@@ -1,4 +1,4 @@
-GradeMirror 0.1.0 — first preview release
+GradeMirror 0.1.1
 Copyright PixelCraft2026.
 
 Project-owned code and newly added repository documentation are licensed under
@@ -11,10 +11,13 @@ this notice does not add a noncommercial restriction. Any separately granted
 commercial license covers only rights the project owner can grant, not third-
 party components.
 
-The engineering/ directory contains the matching 533-file source kit for
-internal build 0.1.0-preview.48. See README and docs/RELEASE-v0.1.0.md for
+The engineering/ directory contains the matching 548-file source kit for
+internal build 0.1.1. See README and docs/RELEASE-v0.1.1.md for
 the public release and download information.
 
 Third-party corresponding source, notices and modification/build materials are
 provided with the matching Source-and-ThirdParty release attachment. See
 docs/THIRD-PARTY.md and docs/BUILD.md. No vendor endorsement is implied.
+
+GMNet by qtlark and contributors (MIT), revision 59db6aac16f8fa7071a9447e357d9e7316ce0f8c.
+Network and G_realworld.pth: https://github.com/qtlark/GMNet . License: models/gmnet/LICENSE in the Windows package.

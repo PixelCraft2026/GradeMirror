@@ -54,7 +54,7 @@ sys.stdout.reconfigure(encoding="utf-8")
 sys.stderr.reconfigure(encoding="utf-8")
 os.chdir(root)
 sys.addaudithook(hook)
-from build_support import bootstrap,canon,code_archive
+from build_support import bootstrap,canon,code_archive,install_staged
 
 def ident(p):
     with p.open("rb") as f:
@@ -135,7 +135,7 @@ def wheel_members(row):
                 if completed>=sync_interval:
                     dst.flush()
                     os.fsync(dst.fileno())
-            tmp.rename(target)
+            install_staged(tmp,target)
             files[folded]=[rel,target,ident(target)]
     record_index=[entry[0].removesuffix("METADATA")+"RECORD" for entry in files.values()
                   if entry[0].count("/")==1 and entry[0].endswith(".dist-info/METADATA")]
@@ -156,7 +156,7 @@ policy=json.loads((root/"layout-policy.json").read_bytes())
 source_manifest=json.loads((root/"source-inputs.json").read_bytes())
 if {p.relative_to(root/"source").as_posix():ident(p) for p in (root/"source").rglob("*") if p.is_file()}!=source_manifest:
     raise ValueError("Source inputs differ")
-assert len(source_manifest)==354
+assert len(source_manifest)==369
 res={}
 out.mkdir()
 if "--verify-inputs" in sys.argv:
@@ -236,7 +236,7 @@ try:
                 if ed=="cpu":
                     tmp=d.with_suffix(d.suffix+".stage")
                     shutil.copyfile(p,tmp)
-                    tmp.rename(d)
+                    install_staged(tmp,d)
                 else:
                     link(out/"cpu/runtime/cpython/DLLs"/p.name,d)
         for p in sorted((root/"source").rglob("*")):
@@ -263,7 +263,7 @@ try:
             tmp=d.with_name(d.name+".stage")
             with tmp.open("xb") as f:
                 f.write(data)
-            tmp.rename(d)
+            install_staged(tmp,d)
             link(d,two/name)
         component=dict(schema="exiftool-component-v1",version="13.60",relative_root="13.60",
                        download=dict(exif["archive"],installer=False,official_page="https://exiftool.org/"),
@@ -298,7 +298,7 @@ try:
             if not dest.exists():
                 with (tool/name).open("rb") as src, dest.with_suffix(".stage").open("xb") as target:
                     shutil.copyfileobj(src,target)
-                dest.with_suffix(".stage").rename(dest)
+                install_staged(dest.with_suffix(".stage"),dest)
         profiles=("control","io","cpu","solver")+(("cu124",) if ed=="gpu" else ())
         for role in profiles:
             work=dst/"workers"/role
@@ -331,7 +331,7 @@ try:
             members={k:v for k,v in rows.items() if k.startswith(f"runtime/{role}/") or k==exe}
             identity=[n for n in members if n.endswith(("/METADATA","/WHEEL","/RECORD"))]+[exe]
             roles[role]=dict(info,exe=exe,files=sorted(members),identity=sorted(identity),inventory_sha256=digest(members))
-        manifest=dict(schema=fixed["schema"],version="0.1.0-preview.50",edition=ed,files=rows,
+        manifest=dict(schema=fixed["schema"],version="0.1.1",edition=ed,files=rows,
             distribution="gm103-offline-review-only",execution_layout="PORTABLE_PYINSTALLER_ONEDIR_V1",
             eta_compatibility="UNQUALIFIED",runtime_parent_sha256=fixed["runtime_sha256"],
             runtime_sha256=digest(roles),build=built,production_flags=fixed["production_flags"],

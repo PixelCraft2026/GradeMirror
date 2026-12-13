@@ -14,7 +14,7 @@ from ..cpu_replay.contract import binding, digest, need, verify
 from . import portable
 
 ROOT = Path(__file__).resolve().parents[3]
-VERSION = "0.1.0-preview.50"
+VERSION = "0.1.1"
 # Preserve the schema version of saved execution plans across distribution releases.
 PLAN_VERSION = "0.1.0-preview.29"
 BUNDLED = "runtime" if portable.enabled() else ".runtime/gm059-v1"
@@ -168,17 +168,34 @@ def verify_role(row, profile, *, full=False):
     for record in row["identity"]:
         verify(record)
     if full:
-        checked_dirs=set()
-        for record in row["files"]:
-            path=Path(record["path"])
-            if path.parent not in checked_dirs:
-                reject_reparse(path.parent)
-                checked_dirs.add(path.parent)
-            info=path.stat(follow_symlinks=False)
-            need(not info.st_file_attributes & 0x400 and stat.S_ISREG(info.st_mode)
-                 and info.st_size==record["bytes"] and sha_file(path)==record["sha256"],
-                 "LIGHT_EXTERNAL_FILE_CHANGED",path.name)
+        _verify_files(row["files"])
     return Path(row["exe"])
+
+
+def _verify_batch(batch):
+    reject_reparse(batch[0][0].parent)
+    for path, record in batch:
+        info = path.stat(follow_symlinks=False)
+        need(not info.st_file_attributes & 0x400 and stat.S_ISREG(info.st_mode)
+             and info.st_size == record["bytes"] and sha_file(path) == record["sha256"],
+             "LIGHT_EXTERNAL_FILE_CHANGED", path.name)
+
+
+def _verify_files(records):
+    # Each call still checks every byte. Batch by parent and give large
+    # libraries their own batch so one worker need not hash all of CUDA.
+    from concurrent.futures import ThreadPoolExecutor
+    batches = []
+    for record in records:
+        path = Path(record["path"])
+        if (not batches or path.parent != batches[-1][0][0].parent or
+                record["bytes"] >= 16 * 1024**2 or batches[-1][-1][1]["bytes"] >= 16 * 1024**2):
+            batches.append([])
+        batches[-1].append((path, record))
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        # Consume in manifest order and join before importing any module.
+        for _ in pool.map(_verify_batch, batches):
+            pass
 
 
 def cpu_native_scratch(scratch):

@@ -33,6 +33,7 @@ import hashlib
 import json
 import os
 import re
+import tempfile
 import uuid
 from pathlib import Path, PurePosixPath
 from typing import Any, Mapping
@@ -45,7 +46,7 @@ RECIPE_FORMAT = "grademirror.recipe"
 PROJECT_SCHEMA_VERSION = "0.1.0"
 RECIPE_SCHEMA_VERSION = "0.1.0"
 PORTABLE_PROJECT_SCHEMA_VERSION = "0.2.0"
-APP_VERSION = "0.1.0"
+from . import __version__ as APP_VERSION
 INITIAL_REVISION_ID = "r000001"
 _MAX_METADATA_BYTES = 1024 * 1024
 _CHUNK_BYTES = 1024 * 1024
@@ -690,16 +691,22 @@ def _copy_reference(source: Path, references_dir: Path) -> dict[str, Any]:
 
 def _write_json(path: Path, value: dict[str, Any], *, replace: bool) -> None:
     writable_path(path)
-    temp_path = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
+    # Internal revisions already have deep paths. Keep the sibling staging name short.
+    fd, temp_name = tempfile.mkstemp(prefix=".gm-", suffix=".tmp", dir=path.parent)
+    temp_path = Path(temp_name)
     try:
-        with temp_path.open("x", encoding="utf-8", newline="\n") as stream:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as stream:
             json.dump(value, stream, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False)
             stream.write("\n")
             stream.flush()
             os.fsync(stream.fileno())
-        if not replace and path.exists():
-            raise ProjectExistsError(f"project metadata already exists: {path}")
-        os.replace(temp_path, path)
+        if replace:
+            os.replace(temp_path, path)
+        else:
+            try:
+                os.rename(temp_path, path)
+            except FileExistsError as error:
+                raise ProjectExistsError(f"project metadata already exists: {path}") from error
     except Exception:
         try:
             temp_path.unlink(missing_ok=True)

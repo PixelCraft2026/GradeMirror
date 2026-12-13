@@ -1,6 +1,6 @@
 """Deterministic VRAM envelopes from actual compute geometry, no numeric imports."""
 from .resource_policy import VERSION,GPU_MARGIN_BYTES,operation_name
-from .image_limits import check_geometry,MIB
+from .image_limits import check_geometry,MIB,training_grid
 
 def rounded(value,step):return ((value+step-1)//step)*step
 
@@ -10,7 +10,7 @@ def render_span(length):
 
 def fast_plan(width,height,*,operation='fit'):
     check_geometry(width,height);operation_name(operation)
-    h=max(1,round(height*512/max(width,height)));w=max(1,round(width*512/max(width,height)))
+    h,w=training_grid(width,height)
     rh,rw=render_span(height),render_span(width)
     render=rounded(256*MIB+1536*rh*rw,128*MIB)
     training=rounded(896*MIB+1536*h*w,128*MIB)if operation=='fit'else 0

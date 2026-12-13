@@ -13,12 +13,13 @@ The application directory includes the original licenses, copyright notices, and
 
 ## Complete materials for this release
 
-Download [GradeMirror-0.1.0-Source-and-ThirdParty.zip](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.0/GradeMirror-0.1.0-Source-and-ThirdParty.zip). It includes the following materials.
+Download [GradeMirror-0.1.1-Source-and-ThirdParty.zip](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Source-and-ThirdParty.zip). It includes the following materials.
 
-- The complete 533-file engineering source ZIP for this release, in `engineering/`.
+- The complete 548-file engineering source ZIP for this release, in `engineering/`.
 - Corresponding source, licenses, and notices for Qt, ExifTool, and the other components shipped with this release. See `third-party/ATTACHMENTS.json` for the exact inventory.
 - Instructions for modifying and independently building Qt libraries in `third-party/USER-QT-BUILD.md`.
 - Original license texts and release-specific distribution notes for Microsoft, Intel, and NVIDIA components.
+- The MIT license for GMNet and its real-world weights in `third-party/GMNet-LICENSE.txt`.
 - The build manifest, file mappings for the portable ZIPs, and material checksums.
 
 The full third-party source archives are in this Release attachment. GitHub's automatically generated **Source code (zip/tar.gz)** downloads are snapshots of the repository and contain only the materials present in that snapshot.

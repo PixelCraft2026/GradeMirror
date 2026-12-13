@@ -32,6 +32,7 @@ def execution_contract():
     files += sorted((ROOT/'schemas').glob('resource-execution-*-v1.json'))
     names = ['src/grademirror/'+n for n in ('__main__.py','gm004a_api.py','gm004a_operations.py',
              'gm003_supervisor.py','gm004a_resident.py','lease.py','gm004a_preview.py','cli.py','desktop/backend.py',
+             'image_limits.py',
              'engine/cpu_postprocess/receiver.py','engine/cpu_postprocess/core.py',
              'engine/cpu_postprocess/executor.py','engine/cpu_postprocess/geometry.py',
              'engine/cpu_postprocess/contract.py','engine/cpu_postprocess/service.py',

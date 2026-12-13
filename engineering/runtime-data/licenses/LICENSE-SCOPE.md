@@ -1,4 +1,4 @@
-# GradeMirror preview.50 许可范围
+# GradeMirror 0.1.1 许可范围
 
 PixelCraft2026 自有软件采用 [AGPL-3.0-only](AGPL-3.0.txt)。商业另行授权适用于可授权的自有部分。
 官方计划免费提供。AGPL 软件的收费分发及修改版权利按许可原文处理。品牌不得用于冒称官方或暗示背书。

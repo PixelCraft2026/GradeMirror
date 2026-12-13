@@ -15,3 +15,6 @@ See BUILD.txt and each lock to acquire the exact inputs for a standalone build.
 The exact optional Qt desktop wheel exclusions are in qt-prune.json.
 Their ABI-dependent portions have been withheld together. This preview excludes the Qt PDF image plugin. The app uses the
 bound remaining Qt files. The lock still identifies the intact original wheel.
+
+GMNet by qtlark and contributors (MIT), revision 59db6aac16f8fa7071a9447e357d9e7316ce0f8c.
+Network and G_realworld.pth: https://github.com/qtlark/GMNet . License: models/gmnet/LICENSE in the Windows package.

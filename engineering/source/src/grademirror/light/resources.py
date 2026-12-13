@@ -81,6 +81,9 @@ def job_limits(cap):
     # process. Only the watchdog envelope carries that duplicate allowance.
     shared = max(sum(obj["ram"] for obj in rows if obj["shared"]) for rows in owners.values())
     host = max(io, round_up(owned("io") + shared + 512 * MIB))
+    # The CPU gain-map worker inherits the resident I/O host's Windows Job.
+    # Its finite allowance must coexist with the graded image and source.
+    host += cap.get("hdr_worker_bytes", 0)
     control = 512 * MIB
     pool = dict(host=host, compute=compute, control_ipc=control, pool=host + compute + control)
     limits = dict(pool=pool, solver=solver, probe=round_up(512 * MIB),

@@ -237,9 +237,9 @@ def run(run: Path, mode: str):
     atomic_json(run/"bridge.json",bridge)
     if mode=="development_pair":
         preparation_started=time.perf_counter()
-        before,source_geometry=adapter.downscale_native(source)
-        after,reference_geometry=adapter.downscale_native(reference)
-        if after.shape!=before.shape:raise ValueError("TRAINING_GEOMETRY_CHANGED")
+        grid = adapter.fit_training_grid(source, reference)
+        before, source_geometry = adapter.downscale_native(source, training_hw=grid)
+        after, reference_geometry = adapter.downscale_native(reference, training_hw=grid)
         color_policy={"color_policy_id":"untagged-assume-srgb-user-20261017",
             "source":{"interpretation":source_info["color"]["interpretation"],
                 "icc_sha256":source_info["color"]["icc_sha256"],"file_sha256":source_identity["file_sha256"]},

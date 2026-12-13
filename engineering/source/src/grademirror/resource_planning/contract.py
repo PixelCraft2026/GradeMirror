@@ -5,7 +5,7 @@ import json
 import math
 import re
 from ..common import GMError
-from ..image_limits import check_geometry, MAX_IMAGE_BYTES
+from ..image_limits import check_geometry, MAX_IMAGE_BYTES, pair_aspect_matches, training_grid
 
 REQUEST = 'gm022-plan-request-v1'
 SNAPSHOT = 'gm022-resource-snapshot-v1'
@@ -59,8 +59,7 @@ def image(value):
     require(max(value['width'],value['height'])>=512,'IMAGE_TOO_SMALL')
 
 def training_hw(image):
-    w,h=image['width'],image['height']
-    return [max(1,round(h*512/max(w,h))),max(1,round(w*512/max(w,h)))]
+    return list(training_grid(image['width'], image['height']))
 
 def normalize_request(value):
     bounded(value)
@@ -73,7 +72,10 @@ def normalize_request(value):
     image(value['source']);op=value['operation']
     if op!='export':
         require('reference'in value);image(value['reference'])
-        require(training_hw(value['source'])==training_hw(value['reference']),'PAIR_ASPECT_RATIO_MISMATCH')
+        source, reference = value['source'], value['reference']
+        require(pair_aspect_matches((source['width'], source['height']),
+                                    (reference['width'], reference['height'])),
+                'PAIR_ASPECT_RATIO_MISMATCH')
         require(min(training_hw(value['source']))>=13,'TRAINING_GEOMETRY_INVALID')
     else: require('reference'not in value)
     if op=='replay':

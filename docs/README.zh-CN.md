@@ -6,6 +6,7 @@
 
 - [项目说明与快速上手](../README.zh-CN.md)
 - [下载与使用便携版](DOWNLOAD.md)
+- [v0.1.1 发布说明与 SHA-256 校验值](RELEASE-v0.1.1.md)
 - [v0.1.0 发布说明与 SHA-256 校验值](RELEASE-v0.1.0.md)
 - [已知限制](KNOWN-ISSUES.md)
 

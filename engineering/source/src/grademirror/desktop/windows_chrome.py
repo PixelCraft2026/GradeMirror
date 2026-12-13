@@ -2,7 +2,7 @@
 import ctypes as c
 from ctypes import wintypes as t
 import os,sys
-from PySide6.QtCore import QPoint,Qt
+from PySide6.QtCore import QPoint,QRect,Qt
 
 class WindowsChrome:
     def __init__(self,window,bar):
@@ -18,6 +18,7 @@ class WindowsChrome:
             u.SetWindowLongPtrW.argtypes=[t.HWND,c.c_int,c.c_ssize_t];u.SetWindowLongPtrW.restype=c.c_ssize_t
             u.SetWindowPos.argtypes=[t.HWND,t.HWND,c.c_int,c.c_int,c.c_int,c.c_int,t.UINT]
             u.GetWindowRect.argtypes=[t.HWND,c.POINTER(t.RECT)]
+            u.ShowWindow.argtypes=[t.HWND,c.c_int]
             u.ScreenToClient.argtypes=[t.HWND,c.POINTER(t.POINT)]
             u.MonitorFromWindow.argtypes=[t.HWND,t.DWORD];u.MonitorFromWindow.restype=t.HMONITOR
             u.GetMonitorInfoW.argtypes=[t.HMONITOR,c.c_void_p]
@@ -73,7 +74,15 @@ class WindowsChrome:
             if bottom:return 15
         if self.bar.maximize.rect().contains(self.bar.maximize.mapFrom(self.window,point)):return 9
         if self.bar.drag_point(point):return 2
+        if self.window.property("moveWindowOnFitPhoto"):
+            pane = self.window.source_pane
+            if pane.isVisible() and pane._image is not None and not pane._native:
+                if pane.photo.rect().contains(pane.photo.mapFrom(self.window, point)):
+                    return 2
         return 1
+
+    def show_window(self,command):
+        self.u.ShowWindow(t.HWND(self.hwnd),command)
 
     def system_menu(self,x=None,y=None):
         if x is None:
@@ -88,11 +97,20 @@ class WindowsChrome:
         if int(msg.hWnd or 0)!=self.hwnd:return False,0
         kind=msg.message
         if kind==0x0083:  # WM_NCCALCSIZE: one client row, retain Win32 resize styles.
-            if self.window.isMaximized():
+            rect=t.RECT.from_address(msg.lParam)
+            if self.u.IsZoomed(t.HWND(self.hwnd)) and not self.u.IsIconic(t.HWND(self.hwnd)):
                 info=self.work_area()
                 if info:
-                    rect=t.RECT.from_address(msg.lParam)
-                    rect.left,rect.top,rect.right,rect.bottom=info.rcWork.left,info.rcWork.top,info.rcWork.right,info.rcWork.bottom
+                    work=info.rcWork
+                    if rect.left<=work.left and rect.top<=work.top and rect.right>=work.right and rect.bottom>=work.bottom:
+                        rect.left,rect.top,rect.right,rect.bottom=work.left,work.top,work.right,work.bottom
+            view=getattr(self.window,"hdr_view",None)
+            if view and view.window_presenting and msg.wParam:
+                # Position the HDR child before DWM composites the enlarged client.
+                dpr=self.window.devicePixelRatioF()
+                width,height=round((rect.right-rect.left)/dpr),round((rect.bottom-rect.top)/dpr)
+                if width>self.window.width() and height>self.window.height():
+                    self.window.layout().setGeometry(QRect(0,0,width,height))
             return True,0
         if kind==0x0084:
             x=c.c_short(msg.lParam&0xffff).value;y=c.c_short((msg.lParam>>16)&0xffff).value

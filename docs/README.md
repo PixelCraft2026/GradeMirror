@@ -6,6 +6,7 @@ English · [简体中文](README.zh-CN.md)
 
 - [Project README and quick start](../README.md)
 - [Download and run the portable edition](DOWNLOAD.en.md)
+- [v0.1.1 release notes and SHA-256 checksums](RELEASE-v0.1.1.md)
 - [v0.1.0 release notes and SHA-256 checksums](RELEASE-v0.1.0.en.md)
 - [Known limitations](KNOWN-ISSUES.en.md)
 

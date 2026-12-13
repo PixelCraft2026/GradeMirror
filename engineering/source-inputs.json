@@ -1,7 +1,7 @@
 {
   "README-离线.md": {
-    "bytes": 800,
-    "sha256": "c5559cf416b148423b449d94eb4d8fcb94f9d9e910ed8e3fb98969e033a7847f"
+    "bytes": 795,
+    "sha256": "1c9713820113f5a4338ee7d02b7bfd1df287ec38f97d16a6069443f7a0143e79"
   },
   "assets/color/SRGB-PROVENANCE.txt": {
     "bytes": 701,
@@ -11,9 +11,17 @@
     "bytes": 480,
     "sha256": "cbdad829fe24e3c008b758aa8f68b849168296010c8b4947bdacfddadbc3c563"
   },
+  "models/gmnet/G_realworld.pth": {
+    "bytes": 7728197,
+    "sha256": "83bf27bcdbf6eacfdef37f0e24ed6d79152b7386620c012ae509a59a895c875f"
+  },
+  "models/gmnet/LICENSE": {
+    "bytes": 1068,
+    "sha256": "ec92a409b0a5f81c91d7c581d3f042f806e1b3e8edcc5e89ea493b7887f7b7af"
+  },
   "src/grademirror/__init__.py": {
     "bytes": 90,
-    "sha256": "e6cf5034dbcef9bbcac5f3b35047cee87e7f0f8ae8e57b56d8c42c60387ea485"
+    "sha256": "5df46d480b16ff965a2065ad24189072efd4c0e38284295f7df7a3a4984bc395"
   },
   "src/grademirror/__main__.py": {
     "bytes": 134,
@@ -376,8 +384,8 @@
     "sha256": "d67797d5d2a054352fe85b48f588872e3f873262f17162d20efa2e9ae72908a0"
   },
   "src/grademirror/cpu_first_fit/host.py": {
-    "bytes": 10659,
-    "sha256": "270673be09175b72d645ceb9c66035f6a70848b459e9079020c07b692595a7ad"
+    "bytes": 10666,
+    "sha256": "d67fd079a35dba6c1042b044b0d36e2dca1d253fc5078c3dfa4768c8364df079"
   },
   "src/grademirror/cpu_first_fit/outer_exit.py": {
     "bytes": 14352,
@@ -392,8 +400,8 @@
     "sha256": "5f9732629e96d18198c663b62433b1f6166918593fb4d7fe1017642e230b567e"
   },
   "src/grademirror/cpu_first_fit/worker.py": {
-    "bytes": 12100,
-    "sha256": "7ec7ee4adcd2d7344e9df307494d3391e4cacbb6f5e08a6a8440b85736cceb35"
+    "bytes": 12112,
+    "sha256": "7e3ad6a76384ed8852fb1b471e1c7eae408c5728473242f028ef913fd1533f08"
   },
   "src/grademirror/cpu_recipe/__init__.py": {
     "bytes": 390,
@@ -420,8 +428,8 @@
     "sha256": "97bfa12376880f9015569b6fb60a1ecd392b8c0da4e16860c684a1e00fb732a5"
   },
   "src/grademirror/cpu_recipe/identity.py": {
-    "bytes": 2808,
-    "sha256": "0c29c8ba8b5eb32550c075c66e0f8049b8742b21f4cc35ad2142e614dfb6cb69"
+    "bytes": 2826,
+    "sha256": "ec902071742d3ff49f0468cef9efb0ab0f2366c13336a5a5c2578411d3d2b885"
   },
   "src/grademirror/cpu_recipe/legacy.py": {
     "bytes": 6275,
@@ -544,20 +552,20 @@
     "sha256": "2625301a6507bcc93664ada0df14a6f167bd9d3990d79d62c0505df2489c5792"
   },
   "src/grademirror/desktop/backend.py": {
-    "bytes": 16405,
-    "sha256": "8dcaeb80852ba9214aaf6752c59d1c42307f666ab7ac9b2373aff411ac4be7d1"
+    "bytes": 16575,
+    "sha256": "d8aea4b2a5de9357b35aafe1142a504292cf66b33c2bc2670de00213e5713e9f"
   },
   "src/grademirror/desktop/branding.py": {
     "bytes": 5527,
     "sha256": "4cacbdae13f9448bb7f5902fc43a4a9e0a86b858e36247baedf957a5773250cc"
   },
   "src/grademirror/desktop/chrome.py": {
-    "bytes": 9385,
-    "sha256": "9f647e1fb637be5ce3a2d415b5f7aff3653548d551621da3e5dc94f83088fe33"
+    "bytes": 9661,
+    "sha256": "ebc0063897c82af6be8b2a2f87326d25adbd74b17ad6f7dec717aa2e883a6e71"
   },
   "src/grademirror/desktop/commands.py": {
-    "bytes": 13687,
-    "sha256": "30fab4ed84dec3e140c4deccf80fe0094a8b125ad931615d08d253c5ac392a23"
+    "bytes": 13943,
+    "sha256": "2e7457515d678d1f995565139c7a11f98c5943a023c753b8c5ca2b79f07da182"
   },
   "src/grademirror/desktop/diagnostics.py": {
     "bytes": 2178,
@@ -566,6 +574,18 @@
   "src/grademirror/desktop/errors.py": {
     "bytes": 2266,
     "sha256": "506c4578e83bd0f3fb8e2b332521d83f9ddb3c1e2e8dc0b57c63f9a6070d84f9"
+  },
+  "src/grademirror/desktop/export_dialog.py": {
+    "bytes": 12657,
+    "sha256": "72b51a1a58c0ddd88894569cb20f163360be7a109d7fc16921e54163b417a8cd"
+  },
+  "src/grademirror/desktop/hdr_dxgi.py": {
+    "bytes": 8915,
+    "sha256": "48d614a6fb85d1a5ef410dff0fdf699bc49da709b68ff72ed49f5e2910398f3e"
+  },
+  "src/grademirror/desktop/hdr_view.py": {
+    "bytes": 20619,
+    "sha256": "f126a37d6b060b709c7e1bf03abe69e73f6d4aa1f758f13a297c32e8024e9e7b"
   },
   "src/grademirror/desktop/i18n.py": {
     "bytes": 4369,
@@ -576,12 +596,12 @@
     "sha256": "0e89e4b2d465ccce9f672afabeab2e148e71b463178abe1706bb7a91b647bb67"
   },
   "src/grademirror/desktop/material_card.py": {
-    "bytes": 6925,
-    "sha256": "4d966c1fee6f55db328ce1ae0f22cb994c27b4c612a62ac49155aca0bceffd04"
+    "bytes": 13418,
+    "sha256": "8fde08408bbbf61e7a3bca966d6df7fb632d1d726312735c3e1ecf8e7f99c573"
   },
   "src/grademirror/desktop/mode_switch.py": {
-    "bytes": 1402,
-    "sha256": "f62e78dd5c99e3d0959b9cf4d9c71b1b6c43080297f39b732ebf767a64fe44eb"
+    "bytes": 1855,
+    "sha256": "bedf0fd12c15752d2ef3ff861590035bbc75b53618023e95b69029def21a9322"
   },
   "src/grademirror/desktop/native_preview.py": {
     "bytes": 9255,
@@ -596,12 +616,12 @@
     "sha256": "b6e8655f9e650d7266c541e8677c3a6eab9ccfe05bb410ac6b2438118166c141"
   },
   "src/grademirror/desktop/sidebar_widgets.py": {
-    "bytes": 2781,
-    "sha256": "9738872f37f0210aa499e044196136752ceb758ccea99c69386624506308cf57"
+    "bytes": 9786,
+    "sha256": "04cb30c225581a935bff8732b6c3c194ec655974e285bf9ab390bdd898cc84ba"
   },
   "src/grademirror/desktop/support_log.py": {
-    "bytes": 14338,
-    "sha256": "823f9b02b345d1af26dcedac92505138ecdb28a3660ce874395304e114493196"
+    "bytes": 16230,
+    "sha256": "948f5689ea6496bbd4272209e8b8c965978f2dde4a6840dab8aa98e343042321"
   },
   "src/grademirror/desktop/taskbar_icon.py": {
     "bytes": 3291,
@@ -612,24 +632,24 @@
     "sha256": "b3763f88f7098761ba4672f2e5ffd32a648bed2b6058b04efe13a04eb48ef2b9"
   },
   "src/grademirror/desktop/translations_en.json": {
-    "bytes": 30935,
-    "sha256": "3a2c802226f472bccb1b040573fca3133e479aa43a2f3fd1a6811502df32a1fe"
+    "bytes": 37818,
+    "sha256": "9f97d8695e254ca4c66298a4a446a9d359a9afd4db0e239fad2343605fd04773"
   },
   "src/grademirror/desktop/view_state.py": {
     "bytes": 3927,
     "sha256": "fbff1f7a5747e3941756b3563bfeb8e3b8bbba2e7b5d491761baf3bea9f6abd8"
   },
   "src/grademirror/desktop/window.py": {
-    "bytes": 108152,
-    "sha256": "bc00598ac87ee1812104b9ab787d6973f56bbd0a0f298f41ab70ec842eb9d772"
+    "bytes": 116596,
+    "sha256": "3f13e27513703ccb32a47d9318bcf79a58f83e070e7b0dbceeab86d6e66c9092"
   },
   "src/grademirror/desktop/windows_chrome.py": {
-    "bytes": 7157,
-    "sha256": "96654fd273f6e0c43b774eabea6a99df3fe8cb8c0cf44ac7828ffd2aed654808"
+    "bytes": 8288,
+    "sha256": "8d023b1bd166447a6a1e055a2677ef9a2b8587741206d437dc1f509bd85a1d5f"
   },
   "src/grademirror/desktop/workspace_ui.py": {
-    "bytes": 20346,
-    "sha256": "6168dcbdb8242227dad64b9381231dd59996abf5d9c4da66bfae42e3feb0a5fe"
+    "bytes": 27146,
+    "sha256": "c5a612964cc975df8f8e9257ac271f7d183682bfd67b3fb8c09d578b6307e4fa"
   },
   "src/grademirror/engine/__init__.py": {
     "bytes": 64,
@@ -768,8 +788,8 @@
     "sha256": "a6add364a4dfdae19f4a63ced9ebc358846a03b8004eca48ace6fd791cc1295d"
   },
   "src/grademirror/engine/independent_r0/adapter.py": {
-    "bytes": 31504,
-    "sha256": "80ffce1aa37eb934e218acc8abaada3f11d729723adb885b6f9cfd69764ed475"
+    "bytes": 32160,
+    "sha256": "fa9b64abb2b84e463a17bb10836f4077cff8b17582730b49a26a4a1fbdd12760"
   },
   "src/grademirror/engine/independent_r0/color_lab.py": {
     "bytes": 2457,
@@ -836,20 +856,24 @@
     "sha256": "02524bd4a48de0110ddbbd9c6df360c4cc7cd2641ca3507c0e5f775ec201c0cb"
   },
   "src/grademirror/engine/independent_r0_p3_lld10/service.py": {
-    "bytes": 17272,
-    "sha256": "ef8f3fbd9516511e3f690be0d3dd489bfad6d893a2bf712ca02909f2776f4b58"
+    "bytes": 17393,
+    "sha256": "97b2f68abff3339ab2350d2cc0fdc3b917b3fbfb603a6c6110dcf6285ff97802"
   },
   "src/grademirror/engine/independent_r0_p3_lld10/solver_process.py": {
     "bytes": 2053,
     "sha256": "4f337af93e2129c0cec56563ae9e13d9c6725346e5b983552b62dbb271afa01c"
+  },
+  "src/grademirror/engine/photo_codec.py": {
+    "bytes": 5765,
+    "sha256": "d495048c2aeaecf5047938b7b4c58cd554c47afa7ee1d4d89a3498115b454a28"
   },
   "src/grademirror/engine/profiles.py": {
     "bytes": 5001,
     "sha256": "9ff3fc5b6731a6e2aaf8f95457be24f9e3f1ef3ad1b38272f573a88378a692e6"
   },
   "src/grademirror/exif_structure.py": {
-    "bytes": 6735,
-    "sha256": "40945777f1583ea691a815a4336d1aad33cb47eedb9927bb3cf2e9ccc0a9be3b"
+    "bytes": 6794,
+    "sha256": "263545d928f466bb990dd4ed4cacd964e4ab3f9b7a59ed933e9a20eb4931190d"
   },
   "src/grademirror/export_layout.py": {
     "bytes": 10808,
@@ -858,6 +882,10 @@
   "src/grademirror/export_metadata.py": {
     "bytes": 26289,
     "sha256": "b0075ed0aa372078d459ffcc8f43958b58bc17ba0ea696e1ef340624d6c1ed91"
+  },
+  "src/grademirror/export_options.py": {
+    "bytes": 1089,
+    "sha256": "d16cd83787f367ac6c494a37b87d6c28225bc8b787fc989fe084c6cadd3287e4"
   },
   "src/grademirror/export_pixels.py": {
     "bytes": 3140,
@@ -904,8 +932,8 @@
     "sha256": "8c81c6c5ec8eb960c34cb6234e1401992e27a046ef875bcdf7944af8455bc98c"
   },
   "src/grademirror/gm004a_api.py": {
-    "bytes": 67555,
-    "sha256": "5ac84fb68ded66fe1a248f6db1b03ef1825fb15a9bdf12d3384f94946c88bd12"
+    "bytes": 68181,
+    "sha256": "d625555610df4cc6dd1f4d764da5ccb456a3f7005af27f0314ae3155be611f9d"
   },
   "src/grademirror/gm004a_export.py": {
     "bytes": 40763,
@@ -924,8 +952,40 @@
     "sha256": "784b60824a31a447ce8e71d0b07d0f8f668c2c437cf87eaae1907b65bd2b42fa"
   },
   "src/grademirror/gpu_resources.py": {
-    "bytes": 2489,
-    "sha256": "1cd5238fae08492c966e2d6c2dc82dc0b235c6fca027ddad651b46bfa187397e"
+    "bytes": 2446,
+    "sha256": "a893387bf04942e6282a7cb4638aa881f9190fe558448c9a9c5af46c36bd3bb2"
+  },
+  "src/grademirror/hdr_container.py": {
+    "bytes": 9030,
+    "sha256": "5fa30df9a07695ac7e74edeb40fa1a62bb5a6d65571507ad7772917140f4b98c"
+  },
+  "src/grademirror/hdr_export.py": {
+    "bytes": 11728,
+    "sha256": "6b6d0f4ec2357a694e97b2f317e7f578de7ea560eb812b6d7819fdc7fab672b4"
+  },
+  "src/grademirror/hdr_frame.py": {
+    "bytes": 5184,
+    "sha256": "49482694d6d964a1268bfb04baf12f1584a5d3001c9b9eaab70056db3fa8e8b5"
+  },
+  "src/grademirror/hdr_memo.py": {
+    "bytes": 2988,
+    "sha256": "b0925806a40185c3423d0575c611a48f92119ea6132cc852bc6b0086e44fd9c2"
+  },
+  "src/grademirror/hdr_model/__init__.py": {
+    "bytes": 83,
+    "sha256": "68e56a816d28439655bb107f85cb5e5fb0e06b10fe75a762d9b4879e9e1046ae"
+  },
+  "src/grademirror/hdr_model/arch_util.py": {
+    "bytes": 1583,
+    "sha256": "e15db293043e85da79c685f4caad9e3aecf71d9864f101048373f9da798f8520"
+  },
+  "src/grademirror/hdr_model/inference.py": {
+    "bytes": 5241,
+    "sha256": "896eab6ae3453d163ce9e443e025439478e5e36ab23e6a3f03d4cc85872be537"
+  },
+  "src/grademirror/hdr_model/model.py": {
+    "bytes": 3970,
+    "sha256": "1c077518cca142862ed67b041a69c99bbdf81ad822fbcb2afb0ac92b857121cc"
   },
   "src/grademirror/historical_transactions.py": {
     "bytes": 1271,
@@ -944,8 +1004,8 @@
     "sha256": "1d97577e9077e63f3cbc36ca4c1c054e42195e72ddd0902880b3286181e6cc13"
   },
   "src/grademirror/hybrid_fit/contract.py": {
-    "bytes": 11834,
-    "sha256": "91fd50d876a3668b17461de23f37e9a4537e5e35518069bf2c80bf295522ef12"
+    "bytes": 11881,
+    "sha256": "ee24464819dc734986165088fd67314235137cc5bbd698b8938892948865b32d"
   },
   "src/grademirror/hybrid_fit/plan.py": {
     "bytes": 9100,
@@ -968,8 +1028,8 @@
     "sha256": "7979ab3ea7adae32dc5f67ed1a69a2cc7c147197a6585c5b33dd8464ceff2f28"
   },
   "src/grademirror/hybrid_fit/worker.py": {
-    "bytes": 17544,
-    "sha256": "03741c21877ea82f78ac24992dc7c9f7eacc86476dd931e0f79db6af5c09b544"
+    "bytes": 17659,
+    "sha256": "0dd17b2abb9653fabf419fe483f1ed6ee5938faaa21719cb28501cb52adac8c7"
   },
   "src/grademirror/hybrid_replay/__init__.py": {
     "bytes": 381,
@@ -988,8 +1048,8 @@
     "sha256": "c3031ed7173ae328ad17c3247f9c14374045c7a91d142df28ca3f13669d42117"
   },
   "src/grademirror/hybrid_replay/contract.py": {
-    "bytes": 9470,
-    "sha256": "7c4a97cb43a0df6685d5438c8324d360562c37286acccda4231105edf6b7c4e0"
+    "bytes": 9502,
+    "sha256": "32540daa79557c2f4f89f9459d0e19a96e664d54b6c6bc217c364efa8fe9d9aa"
   },
   "src/grademirror/hybrid_replay/jobs.py": {
     "bytes": 17433,
@@ -1036,12 +1096,12 @@
     "sha256": "3e3c7b961a84d8814b4a3b05733ebafbb59901a8ba03923b8aa13706e40dbc79"
   },
   "src/grademirror/image_limits.py": {
-    "bytes": 4229,
-    "sha256": "e409b394727fcdb8c683e49d79d65ad7367ebedc1fcb08e7842961d3ba3f427d"
+    "bytes": 5751,
+    "sha256": "7db01c55cfa234a8350f5c595818e87d04b122b8ba918c93620c04c06166dfb5"
   },
   "src/grademirror/image_probe.py": {
-    "bytes": 2418,
-    "sha256": "6a0a1a99a8315c4c0074af400808cd063e493726287c48efa95686b6ba0e6ecf"
+    "bytes": 2981,
+    "sha256": "1b2a09bbc2118af601df4ec496dfb1495c3b191479755f547be4b955e5264128"
   },
   "src/grademirror/lease.py": {
     "bytes": 2669,
@@ -1052,12 +1112,12 @@
     "sha256": "2d6395009327f20721f2886c5e3aabc8def45c677d7042e19cb7ffb4e5ccedde"
   },
   "src/grademirror/light/backend.py": {
-    "bytes": 39543,
-    "sha256": "c2217d302f07467f99fc719d2398957c9161c7c346fe6ae131420d2760cecee9"
+    "bytes": 41642,
+    "sha256": "28a299e6bc29a53ee5284d74b81142bda64aa0763bf5623dbfb00b5185545071"
   },
   "src/grademirror/light/cli.py": {
-    "bytes": 24989,
-    "sha256": "2c7ebf2e414d620319dd5a003ff74efcafd6816f4ee1c89b99d58a2cc7bf3354"
+    "bytes": 25911,
+    "sha256": "85ecc667efb93235f83ab06908f20dad2dd533826a0dc69cba63837603650735"
   },
   "src/grademirror/light/consumer_retry.py": {
     "bytes": 1726,
@@ -1072,16 +1132,16 @@
     "sha256": "1157ed77bbd6702c6008148abfd5e24ec0b253ebf5074dafe1eaaf3b88ec85a0"
   },
   "src/grademirror/light/desktop.py": {
-    "bytes": 17648,
-    "sha256": "439954ce2bac1f94aeb1f5f60624b2d70b4d1eabf5ff4420596a5907e0ae3dd1"
+    "bytes": 22290,
+    "sha256": "04a78376ab76bec949f03769e591395fc3ed4b6c381a8270d9c5eda0ccc16187"
   },
   "src/grademirror/light/devices.py": {
     "bytes": 5710,
     "sha256": "8a9f8e41c5ddad7b38ee02682ca029699502727cd9976bc357ac13c2e9eb0856"
   },
   "src/grademirror/light/dynamic_admission.py": {
-    "bytes": 18862,
-    "sha256": "c431f12462b2172161c4b841a53305edee16711f8d701d0e8c57727846912916"
+    "bytes": 18327,
+    "sha256": "efeacfa5c4ba9aaefbaa9e0d7e72aa5879307e572b973adc406b6e4c9a2ab376"
   },
   "src/grademirror/light/eta.py": {
     "bytes": 16793,
@@ -1096,16 +1156,16 @@
     "sha256": "90923f5b3f131a8ca8bc37788f75b422aedb2d0b6c6e1b5773a052670a0408f2"
   },
   "src/grademirror/light/math_bridge.py": {
-    "bytes": 5708,
-    "sha256": "5df8d6ce15d46f9a3e059d0a16e31ab458e8449050c3f0b50deda6ee375b581a"
+    "bytes": 12139,
+    "sha256": "0819ebc70a70eb725787a825dd58fa4f6c9455ee5522580467b09140a4a4de2f"
   },
   "src/grademirror/light/metadata_probe.py": {
     "bytes": 1380,
     "sha256": "0234e3f9dd6758b88df9dde146181b27cb4f1252ed9fc7530d2c01ce520d2ddf"
   },
   "src/grademirror/light/native_picker.py": {
-    "bytes": 7306,
-    "sha256": "10192edcbbdf12f9119a98425c9de45ac7bd1fce3384fc8d45ff5e0bbb8f3453"
+    "bytes": 7337,
+    "sha256": "80540c261439bf73d1318c91ca39adf46c016c14415e24e8bfd15799a8267674"
   },
   "src/grademirror/light/native_policy.py": {
     "bytes": 3744,
@@ -1132,32 +1192,32 @@
     "sha256": "2032c7757c0153f512ebe1661af7b68a699195ddd0fe82091dcc7ea1fc683fce"
   },
   "src/grademirror/light/resource_retry.py": {
-    "bytes": 6796,
-    "sha256": "1bad51bce6e3ec40b4dd929a94fe50891b7b5432bcf84546487ca40fcb561c0e"
+    "bytes": 10477,
+    "sha256": "a3d3e4fdce51766b0bfa5b3bfc4e4fae8ee48eac07223b90b6789dc707d88514"
   },
   "src/grademirror/light/resource_shadow.py": {
     "bytes": 15228,
     "sha256": "2d1f5a6d687779405e28b82c719328d4f3852933195594022c0caa444e0f9dd4"
   },
   "src/grademirror/light/resources.py": {
-    "bytes": 18740,
-    "sha256": "addf3b08d1161074104e6531b7bd6c5b7fed4735bc42dd40fa8f1c12b2ed92c1"
+    "bytes": 18933,
+    "sha256": "3d86c1eb3afbfaa55067053b8bf92a24e61398c2b053d0ca297cc0e7ab1a2f9b"
   },
   "src/grademirror/light/runtime.py": {
-    "bytes": 18356,
-    "sha256": "556665a9043035e1af64cdf6492cd3d2d06cac9549650e2576bb6edea2cc9fa1"
+    "bytes": 18975,
+    "sha256": "8da4e3309b71256b0a2b56fcd49428fb3d5722ba59ad6c87ece681e5ac47e4b5"
   },
   "src/grademirror/light/system.py": {
-    "bytes": 4667,
-    "sha256": "bbfddc93e7a80e8c8f7b899cf67e9e265438ff53ad682eef4f0fb1e836f48b5a"
+    "bytes": 6420,
+    "sha256": "8f0045858472249f9ae7b44cdf4c1ea402ae41be1d92afa354bce2c674f843b6"
   },
   "src/grademirror/light/validation.py": {
     "bytes": 3574,
     "sha256": "5a40331ea29bd13c8b25edb669943dc420bfda71e84eaf91b29000e70e3156bc"
   },
   "src/grademirror/light/windows_trust.py": {
-    "bytes": 7915,
-    "sha256": "9fd11564e75e76a863cbbecfb8eaf6fd980291841dc2a0bba72c483b1760f9c8"
+    "bytes": 11062,
+    "sha256": "0b48a6577e960b46727ec6f2bbec7cee686acbfe0f64fc6952d7e873c9871a31"
   },
   "src/grademirror/light/worker_qualification.py": {
     "bytes": 4929,
@@ -1184,8 +1244,8 @@
     "sha256": "34a8da34838f6032dd6934a1746684c4fcf4ffb46b7abbb2daa8b00bb583e064"
   },
   "src/grademirror/preview/contract.py": {
-    "bytes": 21847,
-    "sha256": "197148c4d87a966e4f79328d2454bb3c3e1ac666dca8a5bc9b6900db45cf1a84"
+    "bytes": 22157,
+    "sha256": "cbc1299c284413552b9010f3c08eeea1f4804b2a66a31aff447695ccdd94401d"
   },
   "src/grademirror/preview/desktop.py": {
     "bytes": 14574,
@@ -1200,8 +1260,8 @@
     "sha256": "6cf0c06faf55c6e8ae392ea1ae7c000d8a2e5d9f704b0bfa061be013e22fdfa9"
   },
   "src/grademirror/preview/host.py": {
-    "bytes": 15927,
-    "sha256": "88274d4bd6e9a3a914dca6acb621339d696f0c23a4c83cd3192ba04645d0ca34"
+    "bytes": 16577,
+    "sha256": "cfb9cbabcd66282cefc98883fb795a2243508af2e0ea29ee70a590ba88607fcc"
   },
   "src/grademirror/preview/host_broker.py": {
     "bytes": 10504,
@@ -1212,8 +1272,8 @@
     "sha256": "3710659382c727bfc72c14c7111f3ae1655bdd4de67a12583804189b113b365e"
   },
   "src/grademirror/preview/service.py": {
-    "bytes": 17051,
-    "sha256": "72034c531b22a8d32ccae6309ca24704fd8d7190b6f60baeec6b43700229574a"
+    "bytes": 17167,
+    "sha256": "5bc9b2cb28eeb54fd189ebbf6380579d955627e2a02a6aa04ab8a80358253cec"
   },
   "src/grademirror/preview/startup_fixture.py": {
     "bytes": 3225,
@@ -1228,8 +1288,8 @@
     "sha256": "9e374ac2a905c12c80570241b9d38692157c1cd67a5ec5e2412d0fe68659fad6"
   },
   "src/grademirror/project.py": {
-    "bytes": 35619,
-    "sha256": "89fe07cb69e299c8b10bc64f280ba2078be15d91b4d3e9487285c523f1aa0d9f"
+    "bytes": 35901,
+    "sha256": "bdd68abe329904396106a3d6f20f2929248ed4052d1e3228a33f01177c380575"
   },
   "src/grademirror/refinement.py": {
     "bytes": 3739,
@@ -1280,8 +1340,8 @@
     "sha256": "f8a81f2b8472f605da05ed392758ca8a8ba655ae34dac44c4cbb15a54e6eab7e"
   },
   "src/grademirror/resource_planning/contract.py": {
-    "bytes": 9284,
-    "sha256": "bfeafb15d493af2d122fccfbc57a5f89dfb0afc466aee7a6b5205ff258a0a11b"
+    "bytes": 9429,
+    "sha256": "c465561e7c3e6b976d0f40d3edd97e35d38d2fb9667625a7a139797096f9e3fe"
   },
   "src/grademirror/resource_planning/planner.py": {
     "bytes": 15139,
@@ -1328,16 +1388,16 @@
     "sha256": "c4ffdabf10633fbd112933e698fe8395b3b2dd7354dbb055f69565f42de3aae1"
   },
   "src/grademirror/winproc.py": {
-    "bytes": 23649,
-    "sha256": "70947abc7cd4a6bd5a03896f4c48b984ebcb6a10be6d9f97c1219943e277236f"
+    "bytes": 28035,
+    "sha256": "7235e36778b38b195ede09abb460b94c67000863b3d8bece0a9084a47efd91c6"
   },
   "tools/gm003_compute_worker.py": {
-    "bytes": 21487,
-    "sha256": "1d58db76f86f91625b604a76d97dc64c04ab4ae351565ae9aea27657acd6a7a5"
+    "bytes": 21506,
+    "sha256": "f7da070ec6d116e99b1ad39dd961fa543ae4d83d7cb1840d1fdd845819af314f"
   },
   "tools/gm003_session_host.py": {
-    "bytes": 46084,
-    "sha256": "12b4b0b55c7515631c5027c4351fe80ac5886c1e2e3f8310b63db12231eb978d"
+    "bytes": 47404,
+    "sha256": "2f1b149d638c8fb3e3151d80fee284c64cdf222979e6413a43a3ef89e30d9b0e"
   },
   "tools/gm003_session_owner.py": {
     "bytes": 8169,
@@ -1360,8 +1420,8 @@
     "sha256": "449c7b0657882e41d6d11678c7583323312a0b390ef1f88a74cb87d13c72ed1d"
   },
   "tools/gm066_entry.py": {
-    "bytes": 6471,
-    "sha256": "e14e461ec836c9fea7725bd1a7f9516cb3545f667021b450616311b51d9ca937"
+    "bytes": 8469,
+    "sha256": "10d801d4db317ba034c18b64f0ab54adefd107a529b2d27810975d6a491cd57d"
   },
   "tools/gm075/admission-candidates.json": {
     "bytes": 32583,
@@ -1408,11 +1468,11 @@
     "sha256": "f2e5e4d422632d357ce95fcab2e6900bbfe097446f06c8bf4cf05268d75e4f8c"
   },
   "tools/gm_photo_probe.py": {
-    "bytes": 929,
-    "sha256": "70bb259da5737231d662502d28e3dec480fa79f25a1ade41ef6511d8c9a584fb"
+    "bytes": 1067,
+    "sha256": "88946b92768307b2566a0bba2ec474ba5216688cb01eb59206c13afac95b150e"
   },
   "tools/portable_boot.py": {
-    "bytes": 4361,
-    "sha256": "ff6959789ce62a847fa9a571b8d66c0ce3ddcd4a687640e3918284bedb842194"
+    "bytes": 4419,
+    "sha256": "a4aaa3253b128119705e3a448dc469725a930a6cea19dcf8be92d8ff847c07f3"
   }
 }

@@ -5,7 +5,7 @@
 <p align="center"><strong>Mirror an AI-generated grade back onto your original photograph.</strong></p>
 
 <p align="center">
-  <strong>v0.1.0 first preview</strong> · Windows x64 · Free download
+  <strong>v0.1.1</strong> · Windows x64 · Free download
 </p>
 
 <p align="center">
@@ -52,14 +52,14 @@ Switch between the original and the draft to check that the ridgeline, prominent
 
 ## Download and launch
 
-The GradeMirror v0.1.0 preview is now available for Windows x64.
+GradeMirror v0.1.1 is available for Windows x64.
 
 | Device | Download | Launch |
 |---|---|---|
-| CPU | [CPU portable edition](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.0/GradeMirror-0.1.0-Windows-CPU.zip) | Extract the whole ZIP and open `GradeMirror.exe` inside `GradeMirror-CPU`. |
-| Compatible NVIDIA GPU | [GPU part 1](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.0/GradeMirror-0.1.0-Windows-GPU-1.zip) + [GPU part 2](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.0/GradeMirror-0.1.0-Windows-GPU-2.zip) | Use **Extract All** on both ZIPs, choose the same parent directory both times, then open `GradeMirror.exe` from the resulting `GradeMirror-GPU` folder. |
+| CPU | [CPU portable edition](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Windows-CPU.zip) | Extract the whole ZIP and open `GradeMirror.exe` inside `GradeMirror-CPU`. |
+| Compatible NVIDIA GPU | [GPU part 1](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Windows-GPU-1.zip) + [GPU part 2](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Windows-GPU-2.zip) | Use **Extract All** on both ZIPs, choose the same parent directory both times, then open `GradeMirror.exe` from the resulting `GradeMirror-GPU` folder. |
 
-Both editions include their runtimes. The GPU edition also requires a compatible NVIDIA driver. Review the applicable component terms before downloading. [Download guide](docs/DOWNLOAD.en.md) · [Release notes and SHA-256](docs/RELEASE-v0.1.0.en.md) · [Microsoft component terms](docs/MSVC-RECIPIENT-TERMS.en.md) · [NVIDIA component terms](docs/NVIDIA-RECIPIENT-TERMS.en.md)
+Both editions include their runtimes. The GPU edition also requires a compatible NVIDIA driver. Review the applicable component terms before downloading. [Download guide](docs/DOWNLOAD.en.md) · [Release notes and SHA-256](docs/RELEASE-v0.1.1.md) · [Microsoft component terms](docs/MSVC-RECIPIENT-TERMS.en.md) · [NVIDIA component terms](docs/NVIDIA-RECIPIENT-TERMS.en.md)
 
 ### Choosing CPU or GPU
 
@@ -80,7 +80,7 @@ Use your own original and a graded reference of the same scene. Each image must 
 
 1. Drop your images into **Original** and **Color Reference**, then start in **Fast** mode.
 2. Compare rock and mist tones in the full view, then use the linked 1:1 view to inspect the same ridgeline and rock texture. Adjust the grade strength as needed. If you still see local color differences, a compatible Fast project can continue to Fine processing.
-3. Save a copy at the original dimensions, file format, and bit depth. Keep the `.grademirror` project if you want to render the grade again later.
+3. Choose an export format and save a full-size copy. The folder defaults to the original photo’s location. Keep the `.grademirror` project if you want to render the grade again later.
 
 ![GradeMirror preview.50 workspace illustration with the misty-peaks original on the left and the graded reference on the right](docs/images/workbench-preview50-en.png)
 
@@ -105,7 +105,8 @@ This preview.50 workspace illustration shows the two image roles after import.
 | PNG, TIFF | 8-bit or 16-bit RGB |
 
 - **Color management.** GradeMirror works in sRGB and interprets untagged RGB images as sRGB. Convert Adobe RGB, Display P3, and other profiles to sRGB first. Convert transparent images to opaque RGB. For RAW, develop the photo first and consider exporting a 16-bit sRGB TIFF.
-- **Export.** Output follows the original's pixel dimensions, format, and bit depth. The processed frame is the main image. ICC and photographic EXIF retention depend on the format and the input file. Open an exported file and check its metadata if the delivery depends on it.
+- **Export.** Keep the original dimensions and choose the source format or JPEG with a quality setting from 1 to 100. Conversion to a different format and HDR derivatives retain an existing sRGB ICC profile and omit source EXIF. Check the exported metadata before delivery.
+- **HDR.** Supported sRGB JPEGs with an Adobe gain map and sRGB TIFFs with a supported three-channel ISO gain map default to HDR. Preview highlights with Windows HDR enabled on a compatible display. Export as Ultra HDR JPEG or select SDR. A 16-bit TIFF without a gain map is treated as SDR.
 - **Large photos.** The input size check has a 210-megapixel ceiling. Actual processing depends on dimensions, mode, RAM, Windows commit headroom, and available VRAM. In a preview.26 development run on Windows 10 with an RTX 3070 Ti (8 GB), saved parameters and local correction coefficients were used to render, export, and read back a full-size 102 MP Fujifilm TIFF (11648 × 8736, 16 bits per channel). On Windows 11 build 26200, both preview.50 editions completed a small Fast job using the CPU. Native CUDA on that OS remains unverified.
 
 The **edition** determines which runtimes ship with the app. The **compute route** determines how each job runs. CPU can handle Fast and Fine. Auto prefers an eligible NVIDIA route. If the available resources fall short, GradeMirror can ask you to recheck them and offer the CPU route when it is eligible. For supported Fine jobs, you can select Hybrid explicitly to render with NVIDIA and run Fine post-processing on the CPU. Saved recipes also need a compatible route for replay.
@@ -154,7 +155,7 @@ In a small set of preliminary tests on tasks such as color matching and white ba
 ## Source, license and feedback
 
 > [!IMPORTANT]
-> GradeMirror is an open project in preview; behavior and interfaces may change as the project develops.
+> GradeMirror is an open project. Behavior and interfaces may change as the project develops.
 >
 > If the project is useful to you, consider crediting GradeMirror when sharing work built with it, citing the repository in academic work, or starring the repository and sharing your experience.
 >
@@ -166,7 +167,7 @@ In a small set of preliminary tests on tasks such as color matching and white ba
 >
 > This is a summary; the complete conditions are in the [AGPL license](LICENSE). If you need different license terms, please open an issue to discuss separate licensing for rights the project owner can grant. Third-party components and brand assets have their own applicable terms; see [NOTICE](NOTICE) and [third-party materials](docs/THIRD-PARTY.en.md).
 
-The application code lives in [`engineering/source/src/grademirror/`](engineering/source/src/grademirror/). The [build guide](docs/BUILD.en.md) covers pinned dependencies and packaging. The [complete source and third-party materials ZIP](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.0/GradeMirror-0.1.0-Source-and-ThirdParty.zip) includes the matching engineering source, third-party source archives, notices and instructions for building the Qt libraries.
+The application code lives in [`engineering/source/src/grademirror/`](engineering/source/src/grademirror/). The [build guide](docs/BUILD.en.md) covers pinned dependencies and packaging. The [complete source and third-party materials ZIP](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Source-and-ThirdParty.zip) includes the matching engineering source, third-party source archives, notices and instructions for building the Qt libraries.
 
 
 When reporting a problem, include the app version, CPU or GPU edition, Windows version and steps to reproduce it. You can export a diagnostic log from **Help**. Remove private paths or photographs before sharing. [GitHub Issues](https://github.com/PixelCraft2026/GradeMirror/issues)

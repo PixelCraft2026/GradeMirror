@@ -2,8 +2,8 @@
   "BUILD.txt": {
     "disposition": "LOCK_OR_BUILD_SUPPORT",
     "identity": {
-      "bytes": 1202,
-      "sha256": "6e9138372b1c5ff053c5e03edd79dbfb5a48f5d8fe498611c6cf51007aad6215"
+      "bytes": 1191,
+      "sha256": "7051f3753b3186e46ec29b990d1a64c67128fd9e78e825b9a14c2d1e4105d32d"
     },
     "role": "build-support",
     "spdx": "AGPL-3.0-only"
@@ -18,16 +18,16 @@
   },
   "NOTICE": {
     "identity": {
-      "bytes": 593,
-      "sha256": "9ba0e9e3376fdd2f2bbb334b5f588e3569e8cae0e864ea051369eff008580a10"
+      "bytes": 791,
+      "sha256": "d81569a0790a2fd1ec1b931898b5ed5898307495af30e4191022cc3e520e4741"
     },
     "role": "GradeMirror own notice",
     "spdx": "AGPL-3.0-only"
   },
   "THIRD-PARTY.txt": {
     "identity": {
-      "bytes": 1168,
-      "sha256": "acfc346dbeb8952af5dee8da597fc789977fc520757cd6a9c7d67afb9c45c53c"
+      "bytes": 1377,
+      "sha256": "f5946a49e65a9b45c757564bfe5350c5a3ba47ee092b3a91ca175bd5ba5f59e1"
     },
     "role": "upstream guide",
     "spdx": "AGPL-3.0-only"
@@ -35,8 +35,8 @@
   "build-portable.py": {
     "disposition": "LOCK_OR_BUILD_SUPPORT",
     "identity": {
-      "bytes": 17488,
-      "sha256": "0dfea789fdf5d38cc8c453091098f9d51da0b2a7a4b9b5db9450193946bbb280"
+      "bytes": 17875,
+      "sha256": "cb7cbd996e65fd7028ba66121b707ec5b509bee5d12be27a44f84b180c718ba5"
     },
     "role": "build-support",
     "spdx": "AGPL-3.0-only"
@@ -44,8 +44,8 @@
   "build_support.py": {
     "disposition": "LOCK_OR_BUILD_SUPPORT",
     "identity": {
-      "bytes": 7077,
-      "sha256": "83dc0639c2edd4c0b8b3d90ee2989abe89c519a13698caaa66912d79e8a9730b"
+      "bytes": 7685,
+      "sha256": "f2df373a91ddf38578635cb5b87f14d1c498013793a7330502c482c027c8e314"
     },
     "role": "build-support",
     "spdx": "AGPL-3.0-only"
@@ -80,8 +80,8 @@
   "layout-policy.json": {
     "disposition": "LOCK_OR_BUILD_SUPPORT",
     "identity": {
-      "bytes": 10927,
-      "sha256": "29c09619177a979566207ed5359a63fafe334b6d13d6096b636add4b74ea7a57"
+      "bytes": 11001,
+      "sha256": "2bfdda6019451adc0cbed5523138daa08bfff10c346661f3cae6a429d9c381b5"
     },
     "role": "build-support",
     "spdx": "AGPL-3.0-only"
@@ -116,7 +116,7 @@
     "disposition": "LOCK_OR_BUILD_SUPPORT",
     "identity": {
       "bytes": 24062,
-      "sha256": "a5a1bacf29fb75636fcecd47d305774b54311f3acf2939e2df6cc8caf4a46bf8"
+      "sha256": "8e11add36a5d9ad951e6d478b64ff9a41a2168aedaa5cd81d7f2d868e7dc2100"
     },
     "role": "build-support",
     "spdx": "AGPL-3.0-only"
@@ -1049,8 +1049,8 @@
   },
   "runtime-data/licenses/LICENSE-SCOPE.md": {
     "identity": {
-      "bytes": 774,
-      "sha256": "d6edb683ad4d41375680201b41b1e6cad68bea7261f9a07d26626efe4f2f5b3b"
+      "bytes": 769,
+      "sha256": "e9b92e7c1731fd5b49234b9aa4c0669c43ebfd3f2890b24d71a551515e451f98"
     },
     "role": "Qt build omission or license disclosure",
     "spdx": null
@@ -1586,8 +1586,8 @@
   "source-inputs.json": {
     "disposition": "LOCK_OR_BUILD_SUPPORT",
     "identity": {
-      "bytes": 55009,
-      "sha256": "c42fbaf32a66cc732d02bc17c9c9cf7946fab5cebc8d4c923641a27bf1be691d"
+      "bytes": 57204,
+      "sha256": "72601a71bd2a3e923f6a9c558d89de6362ebb08fd1bda355d2cadb31bad05283"
     },
     "role": "build-support",
     "spdx": "AGPL-3.0-only"
@@ -1595,8 +1595,8 @@
   "source/README-离线.md": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 800,
-      "sha256": "c5559cf416b148423b449d94eb4d8fcb94f9d9e910ed8e3fb98969e033a7847f"
+      "bytes": 795,
+      "sha256": "1c9713820113f5a4338ee7d02b7bfd1df287ec38f97d16a6069443f7a0143e79"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -1619,11 +1619,29 @@
     "role": "third-party-color-resource",
     "spdx": null
   },
+  "source/models/gmnet/G_realworld.pth": {
+    "disposition": "UPSTREAM_MIT",
+    "identity": {
+      "bytes": 7728197,
+      "sha256": "83bf27bcdbf6eacfdef37f0e24ed6d79152b7386620c012ae509a59a895c875f"
+    },
+    "role": "GMNet upstream",
+    "spdx": "MIT"
+  },
+  "source/models/gmnet/LICENSE": {
+    "disposition": "UPSTREAM_MIT",
+    "identity": {
+      "bytes": 1068,
+      "sha256": "ec92a409b0a5f81c91d7c581d3f042f806e1b3e8edcc5e89ea493b7887f7b7af"
+    },
+    "role": "GMNet upstream",
+    "spdx": "MIT"
+  },
   "source/src/grademirror/__init__.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
       "bytes": 90,
-      "sha256": "e6cf5034dbcef9bbcac5f3b35047cee87e7f0f8ae8e57b56d8c42c60387ea485"
+      "sha256": "5df46d480b16ff965a2065ad24189072efd4c0e38284295f7df7a3a4984bc395"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -2441,8 +2459,8 @@
   "source/src/grademirror/cpu_first_fit/host.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 10659,
-      "sha256": "270673be09175b72d645ceb9c66035f6a70848b459e9079020c07b692595a7ad"
+      "bytes": 10666,
+      "sha256": "d67fd079a35dba6c1042b044b0d36e2dca1d253fc5078c3dfa4768c8364df079"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -2477,8 +2495,8 @@
   "source/src/grademirror/cpu_first_fit/worker.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 12100,
-      "sha256": "7ec7ee4adcd2d7344e9df307494d3391e4cacbb6f5e08a6a8440b85736cceb35"
+      "bytes": 12112,
+      "sha256": "7e3ad6a76384ed8852fb1b471e1c7eae408c5728473242f028ef913fd1533f08"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -2540,8 +2558,8 @@
   "source/src/grademirror/cpu_recipe/identity.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 2808,
-      "sha256": "0c29c8ba8b5eb32550c075c66e0f8049b8742b21f4cc35ad2142e614dfb6cb69"
+      "bytes": 2826,
+      "sha256": "ec902071742d3ff49f0468cef9efb0ab0f2366c13336a5a5c2578411d3d2b885"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -2819,8 +2837,8 @@
   "source/src/grademirror/desktop/backend.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 16405,
-      "sha256": "8dcaeb80852ba9214aaf6752c59d1c42307f666ab7ac9b2373aff411ac4be7d1"
+      "bytes": 16575,
+      "sha256": "d8aea4b2a5de9357b35aafe1142a504292cf66b33c2bc2670de00213e5713e9f"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -2837,8 +2855,8 @@
   "source/src/grademirror/desktop/chrome.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 9385,
-      "sha256": "9f647e1fb637be5ce3a2d415b5f7aff3653548d551621da3e5dc94f83088fe33"
+      "bytes": 9661,
+      "sha256": "ebc0063897c82af6be8b2a2f87326d25adbd74b17ad6f7dec717aa2e883a6e71"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -2846,8 +2864,8 @@
   "source/src/grademirror/desktop/commands.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 13687,
-      "sha256": "30fab4ed84dec3e140c4deccf80fe0094a8b125ad931615d08d253c5ac392a23"
+      "bytes": 13943,
+      "sha256": "2e7457515d678d1f995565139c7a11f98c5943a023c753b8c5ca2b79f07da182"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -2866,6 +2884,33 @@
     "identity": {
       "bytes": 2266,
       "sha256": "506c4578e83bd0f3fb8e2b332521d83f9ddb3c1e2e8dc0b57c63f9a6070d84f9"
+    },
+    "role": "product-source",
+    "spdx": "AGPL-3.0-only"
+  },
+  "source/src/grademirror/desktop/export_dialog.py": {
+    "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
+    "identity": {
+      "bytes": 12657,
+      "sha256": "72b51a1a58c0ddd88894569cb20f163360be7a109d7fc16921e54163b417a8cd"
+    },
+    "role": "product-source",
+    "spdx": "AGPL-3.0-only"
+  },
+  "source/src/grademirror/desktop/hdr_dxgi.py": {
+    "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
+    "identity": {
+      "bytes": 8915,
+      "sha256": "48d614a6fb85d1a5ef410dff0fdf699bc49da709b68ff72ed49f5e2910398f3e"
+    },
+    "role": "product-source",
+    "spdx": "AGPL-3.0-only"
+  },
+  "source/src/grademirror/desktop/hdr_view.py": {
+    "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
+    "identity": {
+      "bytes": 20619,
+      "sha256": "f126a37d6b060b709c7e1bf03abe69e73f6d4aa1f758f13a297c32e8024e9e7b"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -2891,8 +2936,8 @@
   "source/src/grademirror/desktop/material_card.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 6925,
-      "sha256": "4d966c1fee6f55db328ce1ae0f22cb994c27b4c612a62ac49155aca0bceffd04"
+      "bytes": 13418,
+      "sha256": "8fde08408bbbf61e7a3bca966d6df7fb632d1d726312735c3e1ecf8e7f99c573"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -2900,8 +2945,8 @@
   "source/src/grademirror/desktop/mode_switch.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 1402,
-      "sha256": "f62e78dd5c99e3d0959b9cf4d9c71b1b6c43080297f39b732ebf767a64fe44eb"
+      "bytes": 1855,
+      "sha256": "bedf0fd12c15752d2ef3ff861590035bbc75b53618023e95b69029def21a9322"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -2936,8 +2981,8 @@
   "source/src/grademirror/desktop/sidebar_widgets.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 2781,
-      "sha256": "9738872f37f0210aa499e044196136752ceb758ccea99c69386624506308cf57"
+      "bytes": 9786,
+      "sha256": "04cb30c225581a935bff8732b6c3c194ec655974e285bf9ab390bdd898cc84ba"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -2945,8 +2990,8 @@
   "source/src/grademirror/desktop/support_log.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 14338,
-      "sha256": "823f9b02b345d1af26dcedac92505138ecdb28a3660ce874395304e114493196"
+      "bytes": 16230,
+      "sha256": "948f5689ea6496bbd4272209e8b8c965978f2dde4a6840dab8aa98e343042321"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -2972,8 +3017,8 @@
   "source/src/grademirror/desktop/translations_en.json": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 30935,
-      "sha256": "3a2c802226f472bccb1b040573fca3133e479aa43a2f3fd1a6811502df32a1fe"
+      "bytes": 37818,
+      "sha256": "9f97d8695e254ca4c66298a4a446a9d359a9afd4db0e239fad2343605fd04773"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -2990,8 +3035,8 @@
   "source/src/grademirror/desktop/window.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 108152,
-      "sha256": "bc00598ac87ee1812104b9ab787d6973f56bbd0a0f298f41ab70ec842eb9d772"
+      "bytes": 116596,
+      "sha256": "3f13e27513703ccb32a47d9318bcf79a58f83e070e7b0dbceeab86d6e66c9092"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -2999,8 +3044,8 @@
   "source/src/grademirror/desktop/windows_chrome.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 7157,
-      "sha256": "96654fd273f6e0c43b774eabea6a99df3fe8cb8c0cf44ac7828ffd2aed654808"
+      "bytes": 8288,
+      "sha256": "8d023b1bd166447a6a1e055a2677ef9a2b8587741206d437dc1f509bd85a1d5f"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -3008,8 +3053,8 @@
   "source/src/grademirror/desktop/workspace_ui.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 20346,
-      "sha256": "6168dcbdb8242227dad64b9381231dd59996abf5d9c4da66bfae42e3feb0a5fe"
+      "bytes": 27146,
+      "sha256": "c5a612964cc975df8f8e9257ac271f7d183682bfd67b3fb8c09d578b6307e4fa"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -3323,8 +3368,8 @@
   "source/src/grademirror/engine/independent_r0/adapter.py": {
     "disposition": "LOCAL_IMPLEMENTATION_NO_RESTRICTED_EXPRESSION_ESTABLISHED",
     "identity": {
-      "bytes": 31504,
-      "sha256": "80ffce1aa37eb934e218acc8abaada3f11d729723adb885b6f9cfd69764ed475"
+      "bytes": 32160,
+      "sha256": "fa9b64abb2b84e463a17bb10836f4077cff8b17582730b49a26a4a1fbdd12760"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -3476,8 +3521,8 @@
   "source/src/grademirror/engine/independent_r0_p3_lld10/service.py": {
     "disposition": "LOCAL_IMPLEMENTATION_NO_RESTRICTED_EXPRESSION_ESTABLISHED",
     "identity": {
-      "bytes": 17272,
-      "sha256": "ef8f3fbd9516511e3f690be0d3dd489bfad6d893a2bf712ca02909f2776f4b58"
+      "bytes": 17393,
+      "sha256": "97b2f68abff3339ab2350d2cc0fdc3b917b3fbfb603a6c6110dcf6285ff97802"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -3487,6 +3532,15 @@
     "identity": {
       "bytes": 2053,
       "sha256": "4f337af93e2129c0cec56563ae9e13d9c6725346e5b983552b62dbb271afa01c"
+    },
+    "role": "product-source",
+    "spdx": "AGPL-3.0-only"
+  },
+  "source/src/grademirror/engine/photo_codec.py": {
+    "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
+    "identity": {
+      "bytes": 5765,
+      "sha256": "d495048c2aeaecf5047938b7b4c58cd554c47afa7ee1d4d89a3498115b454a28"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -3503,8 +3557,8 @@
   "source/src/grademirror/exif_structure.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 6735,
-      "sha256": "40945777f1583ea691a815a4336d1aad33cb47eedb9927bb3cf2e9ccc0a9be3b"
+      "bytes": 6794,
+      "sha256": "263545d928f466bb990dd4ed4cacd964e4ab3f9b7a59ed933e9a20eb4931190d"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -3523,6 +3577,15 @@
     "identity": {
       "bytes": 26289,
       "sha256": "b0075ed0aa372078d459ffcc8f43958b58bc17ba0ea696e1ef340624d6c1ed91"
+    },
+    "role": "product-source",
+    "spdx": "AGPL-3.0-only"
+  },
+  "source/src/grademirror/export_options.py": {
+    "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
+    "identity": {
+      "bytes": 1089,
+      "sha256": "d16cd83787f367ac6c494a37b87d6c28225bc8b787fc989fe084c6cadd3287e4"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -3629,8 +3692,8 @@
   "source/src/grademirror/gm004a_api.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 67555,
-      "sha256": "5ac84fb68ded66fe1a248f6db1b03ef1825fb15a9bdf12d3384f94946c88bd12"
+      "bytes": 68181,
+      "sha256": "d625555610df4cc6dd1f4d764da5ccb456a3f7005af27f0314ae3155be611f9d"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -3674,11 +3737,83 @@
   "source/src/grademirror/gpu_resources.py": {
     "disposition": "LOCAL_IMPLEMENTATION_NO_RESTRICTED_EXPRESSION_ESTABLISHED",
     "identity": {
-      "bytes": 2489,
-      "sha256": "1cd5238fae08492c966e2d6c2dc82dc0b235c6fca027ddad651b46bfa187397e"
+      "bytes": 2446,
+      "sha256": "a893387bf04942e6282a7cb4638aa881f9190fe558448c9a9c5af46c36bd3bb2"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
+  },
+  "source/src/grademirror/hdr_container.py": {
+    "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
+    "identity": {
+      "bytes": 9030,
+      "sha256": "5fa30df9a07695ac7e74edeb40fa1a62bb5a6d65571507ad7772917140f4b98c"
+    },
+    "role": "product-source",
+    "spdx": "AGPL-3.0-only"
+  },
+  "source/src/grademirror/hdr_export.py": {
+    "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
+    "identity": {
+      "bytes": 11728,
+      "sha256": "6b6d0f4ec2357a694e97b2f317e7f578de7ea560eb812b6d7819fdc7fab672b4"
+    },
+    "role": "product-source",
+    "spdx": "AGPL-3.0-only"
+  },
+  "source/src/grademirror/hdr_frame.py": {
+    "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
+    "identity": {
+      "bytes": 5184,
+      "sha256": "49482694d6d964a1268bfb04baf12f1584a5d3001c9b9eaab70056db3fa8e8b5"
+    },
+    "role": "product-source",
+    "spdx": "AGPL-3.0-only"
+  },
+  "source/src/grademirror/hdr_memo.py": {
+    "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
+    "identity": {
+      "bytes": 2988,
+      "sha256": "b0925806a40185c3423d0575c611a48f92119ea6132cc852bc6b0086e44fd9c2"
+    },
+    "role": "product-source",
+    "spdx": "AGPL-3.0-only"
+  },
+  "source/src/grademirror/hdr_model/__init__.py": {
+    "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
+    "identity": {
+      "bytes": 83,
+      "sha256": "68e56a816d28439655bb107f85cb5e5fb0e06b10fe75a762d9b4879e9e1046ae"
+    },
+    "role": "product-source",
+    "spdx": "AGPL-3.0-only"
+  },
+  "source/src/grademirror/hdr_model/arch_util.py": {
+    "disposition": "UPSTREAM_MIT",
+    "identity": {
+      "bytes": 1583,
+      "sha256": "e15db293043e85da79c685f4caad9e3aecf71d9864f101048373f9da798f8520"
+    },
+    "role": "GMNet upstream",
+    "spdx": "MIT"
+  },
+  "source/src/grademirror/hdr_model/inference.py": {
+    "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
+    "identity": {
+      "bytes": 5241,
+      "sha256": "896eab6ae3453d163ce9e443e025439478e5e36ab23e6a3f03d4cc85872be537"
+    },
+    "role": "product-source",
+    "spdx": "AGPL-3.0-only"
+  },
+  "source/src/grademirror/hdr_model/model.py": {
+    "disposition": "UPSTREAM_MIT",
+    "identity": {
+      "bytes": 3970,
+      "sha256": "1c077518cca142862ed67b041a69c99bbdf81ad822fbcb2afb0ac92b857121cc"
+    },
+    "role": "GMNet upstream",
+    "spdx": "MIT"
   },
   "source/src/grademirror/historical_transactions.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
@@ -3719,8 +3854,8 @@
   "source/src/grademirror/hybrid_fit/contract.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 11834,
-      "sha256": "91fd50d876a3668b17461de23f37e9a4537e5e35518069bf2c80bf295522ef12"
+      "bytes": 11881,
+      "sha256": "ee24464819dc734986165088fd67314235137cc5bbd698b8938892948865b32d"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -3773,8 +3908,8 @@
   "source/src/grademirror/hybrid_fit/worker.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 17544,
-      "sha256": "03741c21877ea82f78ac24992dc7c9f7eacc86476dd931e0f79db6af5c09b544"
+      "bytes": 17659,
+      "sha256": "0dd17b2abb9653fabf419fe483f1ed6ee5938faaa21719cb28501cb52adac8c7"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -3818,8 +3953,8 @@
   "source/src/grademirror/hybrid_replay/contract.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 9470,
-      "sha256": "7c4a97cb43a0df6685d5438c8324d360562c37286acccda4231105edf6b7c4e0"
+      "bytes": 9502,
+      "sha256": "32540daa79557c2f4f89f9459d0e19a96e664d54b6c6bc217c364efa8fe9d9aa"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -3926,8 +4061,8 @@
   "source/src/grademirror/image_limits.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 4229,
-      "sha256": "e409b394727fcdb8c683e49d79d65ad7367ebedc1fcb08e7842961d3ba3f427d"
+      "bytes": 5751,
+      "sha256": "7db01c55cfa234a8350f5c595818e87d04b122b8ba918c93620c04c06166dfb5"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -3935,8 +4070,8 @@
   "source/src/grademirror/image_probe.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 2418,
-      "sha256": "6a0a1a99a8315c4c0074af400808cd063e493726287c48efa95686b6ba0e6ecf"
+      "bytes": 2981,
+      "sha256": "1b2a09bbc2118af601df4ec496dfb1495c3b191479755f547be4b955e5264128"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -3962,8 +4097,8 @@
   "source/src/grademirror/light/backend.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 39543,
-      "sha256": "c2217d302f07467f99fc719d2398957c9161c7c346fe6ae131420d2760cecee9"
+      "bytes": 41642,
+      "sha256": "28a299e6bc29a53ee5284d74b81142bda64aa0763bf5623dbfb00b5185545071"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -3971,8 +4106,8 @@
   "source/src/grademirror/light/cli.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 24989,
-      "sha256": "2c7ebf2e414d620319dd5a003ff74efcafd6816f4ee1c89b99d58a2cc7bf3354"
+      "bytes": 25911,
+      "sha256": "85ecc667efb93235f83ab06908f20dad2dd533826a0dc69cba63837603650735"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -4007,8 +4142,8 @@
   "source/src/grademirror/light/desktop.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 17648,
-      "sha256": "439954ce2bac1f94aeb1f5f60624b2d70b4d1eabf5ff4420596a5907e0ae3dd1"
+      "bytes": 22290,
+      "sha256": "04a78376ab76bec949f03769e591395fc3ed4b6c381a8270d9c5eda0ccc16187"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -4025,8 +4160,8 @@
   "source/src/grademirror/light/dynamic_admission.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 18862,
-      "sha256": "c431f12462b2172161c4b841a53305edee16711f8d701d0e8c57727846912916"
+      "bytes": 18327,
+      "sha256": "efeacfa5c4ba9aaefbaa9e0d7e72aa5879307e572b973adc406b6e4c9a2ab376"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -4061,8 +4196,8 @@
   "source/src/grademirror/light/math_bridge.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 5708,
-      "sha256": "5df8d6ce15d46f9a3e059d0a16e31ab458e8449050c3f0b50deda6ee375b581a"
+      "bytes": 12139,
+      "sha256": "0819ebc70a70eb725787a825dd58fa4f6c9455ee5522580467b09140a4a4de2f"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -4079,8 +4214,8 @@
   "source/src/grademirror/light/native_picker.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 7306,
-      "sha256": "10192edcbbdf12f9119a98425c9de45ac7bd1fce3384fc8d45ff5e0bbb8f3453"
+      "bytes": 7337,
+      "sha256": "80540c261439bf73d1318c91ca39adf46c016c14415e24e8bfd15799a8267674"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -4142,8 +4277,8 @@
   "source/src/grademirror/light/resource_retry.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 6796,
-      "sha256": "1bad51bce6e3ec40b4dd929a94fe50891b7b5432bcf84546487ca40fcb561c0e"
+      "bytes": 10477,
+      "sha256": "a3d3e4fdce51766b0bfa5b3bfc4e4fae8ee48eac07223b90b6789dc707d88514"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -4160,8 +4295,8 @@
   "source/src/grademirror/light/resources.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 18740,
-      "sha256": "addf3b08d1161074104e6531b7bd6c5b7fed4735bc42dd40fa8f1c12b2ed92c1"
+      "bytes": 18933,
+      "sha256": "3d86c1eb3afbfaa55067053b8bf92a24e61398c2b053d0ca297cc0e7ab1a2f9b"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -4169,8 +4304,8 @@
   "source/src/grademirror/light/runtime.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 18356,
-      "sha256": "556665a9043035e1af64cdf6492cd3d2d06cac9549650e2576bb6edea2cc9fa1"
+      "bytes": 18975,
+      "sha256": "8da4e3309b71256b0a2b56fcd49428fb3d5722ba59ad6c87ece681e5ac47e4b5"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -4178,8 +4313,8 @@
   "source/src/grademirror/light/system.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 4667,
-      "sha256": "bbfddc93e7a80e8c8f7b899cf67e9e265438ff53ad682eef4f0fb1e836f48b5a"
+      "bytes": 6420,
+      "sha256": "8f0045858472249f9ae7b44cdf4c1ea402ae41be1d92afa354bce2c674f843b6"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -4196,8 +4331,8 @@
   "source/src/grademirror/light/windows_trust.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 7915,
-      "sha256": "9fd11564e75e76a863cbbecfb8eaf6fd980291841dc2a0bba72c483b1760f9c8"
+      "bytes": 11062,
+      "sha256": "0b48a6577e960b46727ec6f2bbec7cee686acbfe0f64fc6952d7e873c9871a31"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -4259,8 +4394,8 @@
   "source/src/grademirror/preview/contract.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 21847,
-      "sha256": "197148c4d87a966e4f79328d2454bb3c3e1ac666dca8a5bc9b6900db45cf1a84"
+      "bytes": 22157,
+      "sha256": "cbc1299c284413552b9010f3c08eeea1f4804b2a66a31aff447695ccdd94401d"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -4295,8 +4430,8 @@
   "source/src/grademirror/preview/host.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 15927,
-      "sha256": "88274d4bd6e9a3a914dca6acb621339d696f0c23a4c83cd3192ba04645d0ca34"
+      "bytes": 16577,
+      "sha256": "cfb9cbabcd66282cefc98883fb795a2243508af2e0ea29ee70a590ba88607fcc"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -4322,8 +4457,8 @@
   "source/src/grademirror/preview/service.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 17051,
-      "sha256": "72034c531b22a8d32ccae6309ca24704fd8d7190b6f60baeec6b43700229574a"
+      "bytes": 17167,
+      "sha256": "5bc9b2cb28eeb54fd189ebbf6380579d955627e2a02a6aa04ab8a80358253cec"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -4358,8 +4493,8 @@
   "source/src/grademirror/project.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 35619,
-      "sha256": "89fe07cb69e299c8b10bc64f280ba2078be15d91b4d3e9487285c523f1aa0d9f"
+      "bytes": 35901,
+      "sha256": "bdd68abe329904396106a3d6f20f2929248ed4052d1e3228a33f01177c380575"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -4475,8 +4610,8 @@
   "source/src/grademirror/resource_planning/contract.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 9284,
-      "sha256": "bfeafb15d493af2d122fccfbc57a5f89dfb0afc466aee7a6b5205ff258a0a11b"
+      "bytes": 9429,
+      "sha256": "c465561e7c3e6b976d0f40d3edd97e35d38d2fb9667625a7a139797096f9e3fe"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -4583,8 +4718,8 @@
   "source/src/grademirror/winproc.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 23649,
-      "sha256": "70947abc7cd4a6bd5a03896f4c48b984ebcb6a10be6d9f97c1219943e277236f"
+      "bytes": 28035,
+      "sha256": "7235e36778b38b195ede09abb460b94c67000863b3d8bece0a9084a47efd91c6"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -4592,8 +4727,8 @@
   "source/tools/gm003_compute_worker.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 21487,
-      "sha256": "1d58db76f86f91625b604a76d97dc64c04ab4ae351565ae9aea27657acd6a7a5"
+      "bytes": 21506,
+      "sha256": "f7da070ec6d116e99b1ad39dd961fa543ae4d83d7cb1840d1fdd845819af314f"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -4601,8 +4736,8 @@
   "source/tools/gm003_session_host.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 46084,
-      "sha256": "12b4b0b55c7515631c5027c4351fe80ac5886c1e2e3f8310b63db12231eb978d"
+      "bytes": 47404,
+      "sha256": "2f1b149d638c8fb3e3151d80fee284c64cdf222979e6413a43a3ef89e30d9b0e"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -4655,8 +4790,8 @@
   "source/tools/gm066_entry.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 6471,
-      "sha256": "e14e461ec836c9fea7725bd1a7f9516cb3545f667021b450616311b51d9ca937"
+      "bytes": 8469,
+      "sha256": "10d801d4db317ba034c18b64f0ab54adefd107a529b2d27810975d6a491cd57d"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -4763,8 +4898,8 @@
   "source/tools/gm_photo_probe.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 929,
-      "sha256": "70bb259da5737231d662502d28e3dec480fa79f25a1ade41ef6511d8c9a584fb"
+      "bytes": 1067,
+      "sha256": "88946b92768307b2566a0bba2ec474ba5216688cb01eb59206c13afac95b150e"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
@@ -4772,8 +4907,8 @@
   "source/tools/portable_boot.py": {
     "disposition": "OWN_PORTION_AGPL_3_0_ONLY",
     "identity": {
-      "bytes": 4361,
-      "sha256": "ff6959789ce62a847fa9a571b8d66c0ce3ddcd4a687640e3918284bedb842194"
+      "bytes": 4419,
+      "sha256": "a4aaa3253b128119705e3a448dc469725a930a6cea19dcf8be92d8ff847c07f3"
     },
     "role": "product-source",
     "spdx": "AGPL-3.0-only"
