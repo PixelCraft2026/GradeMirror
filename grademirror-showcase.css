@@ -289,3 +289,10 @@ summary { cursor: pointer; font-weight: 650; }
   *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
 }
 
+.showcase-page .gm-hdr { background: #fff; }
+.gm-hdr-panel { margin: 0 auto; width: min(100%, 610px); }
+.gm-hdr-panel > a, .gm-hdr-panel img { display: block; }
+.gm-hdr-panel img { width: 100%; height: auto; border-radius: 12px; box-shadow: 0 16px 38px #15192126; }
+.gm-hdr-panel figcaption { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin-top: 16px; font-size: .82rem; color: var(--gm-muted); }
+.gm-hdr-panel figcaption a, .gm-format-notes a[href="#hdr"] { color: var(--copper); text-decoration: underline; text-underline-offset: .2em; }
+.gm-workbench figcaption a, .gm-hdr-panel figcaption a { white-space: nowrap; }

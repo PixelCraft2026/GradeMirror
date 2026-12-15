@@ -5,11 +5,11 @@
   <script src="language.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#10151d">
-  <meta name="description" content="GradeMirror is a local color-matching tool for Windows. Transfer the color and tone of a same-scene reference onto your original photo at full resolution.">
+  <meta name="description" content="GradeMirror is a local color-matching tool for Windows. Transfer the color and tone of a same-scene reference onto your original photo at full resolution. Preview HDR photos and export Ultra HDR JPEGs.">
   <title>GradeMirror | Bring the AI grade back to the original</title>
   <link rel="icon" href="assets/grademirror-icon.png" type="image/png">
   <link rel="stylesheet" href="grademirror.css">
-  <link rel="stylesheet" href="grademirror-showcase.css?rev=4">
+  <link rel="stylesheet" href="grademirror-showcase.css?rev=5">
   <script src="grademirror-en.js?rev=3" defer></script>
   <script src="grademirror-showcase-en.js?rev=2" defer></script>
   <link rel="stylesheet" href="pages.css">
@@ -26,6 +26,7 @@
         <a href="#compare">Photo comparisons</a>
         <a href="#engine">Engine</a>
         <a href="#workflow">Workspace</a>
+        <a href="#hdr">HDR</a>
         <a href="#devices">Specs</a>
         <a href="#cli">CLI</a>
       </nav>
@@ -274,14 +275,33 @@
           <p>Import the original and your chosen reference. Zoom out to judge color and tone across the frame, then zoom to 1:1 to compare the same edge, texture, or star in the original and the result.</p>
         </div>
         <figure class="gm-workbench">
-          <a href="assets/showcase/workbench-preview50-en.webp" target="_blank" rel="noopener" aria-label="Open the full workspace screenshot"><img src="assets/showcase/workbench-preview50-en.webp" alt="GradeMirror preview.50 workspace in English, with the original mountain photo on the left and its reference on the right" width="1440" height="880" loading="lazy"></a>
-          <figcaption><span>GradeMirror preview.50 workspace · Misty peaks and their same-scene reference</span><a href="assets/showcase/workbench-preview50-en.webp" target="_blank" rel="noopener">View larger ↗</a></figcaption>
+          <a href="assets/showcase/workbench-v011-en.png" target="_blank" rel="noopener" aria-label="Open the full workspace screenshot"><img src="assets/showcase/workbench-v011-en.png" alt="GradeMirror v0.1.1 workspace showing the original misty peaks on the left and the Fast result at 75% intensity on the right" width="1575" height="963" loading="lazy"></a>
+          <figcaption><span>v0.1.1 workspace · Original and Fast result at 75% intensity</span><a href="assets/showcase/workbench-v011-en.png" target="_blank" rel="noopener">View larger ↗</a></figcaption>
         </figure>
         <div class="gm-feature-row">
           <article><h3>Check the pair before matching</h3><p>Drop in the original and the grading reference. GradeMirror checks formats, aspect ratios, and resources before computing. Swap either image from the source panel.</p></article>
           <article><h3>Go from the full image to 1:1</h3><p>Switch layouts to see the original, reference, or result. Check the overall grade, then pan linked 1:1 views of the original and result to inspect edges and texture.</p></article>
           <article><h3>Set the intensity and export at full resolution</h3><p>Adjust the strength of the grade as needed. While the result is in memory, change the intensity and export again without refitting.</p></article>
         </div>
+      </div>
+    </section>
+
+    <section class="gm-section gm-hdr" id="hdr" aria-labelledby="hdr-title">
+      <div class="shell gm-project-grid">
+        <div>
+          <p class="gm-kicker">HDR photos · New in v0.1.1</p>
+          <h2 id="hdr-title">Keep detail in<br>the highlights.</h2>
+          <p class="gm-project-lead">Keep the texture of bright clouds and reflections on water. At export, GradeMirror uses GMNet to estimate a gain map, then restores highlight detail using the brightness of the original HDR photo.</p>
+          <dl class="gm-project-points">
+            <div><dt>Supported HDR photos</dt><dd>Use an sRGB JPEG with an Adobe gain map or an sRGB TIFF with a three-channel ISO gain map. A 16-bit TIFF without a gain map opens in SDR.</dd></div>
+            <div><dt>Compare HDR and SDR</dt><dd>Enable HDR in Windows on a compatible display. Switch between HDR and SDR in the workspace without changing your export settings.</dd></div>
+            <div><dt>One JPEG for both displays</dt><dd>For supported HDR originals, export defaults to Ultra HDR JPEG. An HDR viewer on a compatible display shows the highlights. Other viewers show the SDR base image. You can also export an SDR file.</dd></div>
+          </dl>
+        </div>
+        <figure class="gm-hdr-panel">
+          <a href="assets/showcase/export-v011-en.png" target="_blank" rel="noopener"><img src="assets/showcase/export-v011-en.png" alt="HDR selected in Export Settings, with Ultra HDR JPEG output and JPEG quality set to 95" width="611" height="439" loading="lazy"></a>
+          <figcaption><span>Export settings · Ultra HDR JPEG</span><a href="assets/showcase/export-v011-en.png" target="_blank" rel="noopener">View larger ↗</a></figcaption>
+        </figure>
       </div>
     </section>
 
@@ -353,9 +373,9 @@
               </tbody></table>
             </div>
             <div class="gm-format-notes">
-              <p><strong>Export.</strong>Results are saved separately at the original photo’s format, bit depth, and dimensions. ICC and camera EXIF retention varies by format.</p>
+              <p><strong>Export.</strong>Save at full resolution in the original folder by default. Keep the source format or choose JPEG with quality from 1 to 100. Format conversions and <a href="#hdr">HDR exports</a> retain an existing sRGB ICC profile and omit the original EXIF.</p>
               <p><strong>Color space.</strong>GradeMirror works in sRGB. Convert RAW, HEIC/AVIF, non-sRGB, or transparent images to a compatible RGB file first.</p>
-              <p><strong>Tested workflow.</strong>The current build passed an end-to-end local test with a Fujifilm 102 MP (11,648 × 8,736 pixels), 16-bit TIFF, covering Fast match, Fine processing, full-resolution export, and project reconstruction. Usable image sizes depend on the processing route and system resources.</p>
+              <p><strong>Tested workflow.</strong>An end-to-end local test passed with a Fujifilm 102 MP (11,648 × 8,736 pixels), 16-bit TIFF, covering Fast match, Fine processing, full-resolution export, and project reconstruction. Usable image sizes depend on the processing route and system resources.</p>
             </div>
           </div>
         </div>
@@ -402,30 +422,30 @@
     <section class="gm-section downloads" id="download" aria-labelledby="download-title">
       <div class="shell">
         <header class="gm-heading">
-          <div><p class="gm-kicker">GradeMirror v0.1.0 · Windows x64 portable build</p><h2 id="download-title">Download GradeMirror.</h2></div>
+          <div><p class="gm-kicker">GradeMirror v0.1.1 · Windows x64 portable build</p><h2 id="download-title">Download GradeMirror.</h2></div>
           <p>Choose either the CPU or GPU build. Extract it, then double-click <code>GradeMirror.exe</code> in the program folder. The required runtimes are included.</p>
         </header>
         <div class="download-grid">
           <article class="download-card">
             <h3>CPU build</h3>
-            <p>For computers without a compatible NVIDIA GPU, or for trying a first Fast match. Extract the ZIP completely, then open the <code>GradeMirror-CPU</code>  folder.</p>
+            <p>Choose this build if you have a <strong>GeForce RTX 50 Series</strong> GPU or lack a compatible NVIDIA GPU. Extract the ZIP completely, then open the <code>GradeMirror-CPU</code>  folder.</p>
             <div class="download-actions">
-              <a class="button button-dark" href="https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.0/GradeMirror-0.1.0-Windows-CPU.zip">Download CPU build <span>354 MB</span></a>
+              <a class="button button-dark" href="https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Windows-CPU.zip">Download CPU build <span>361 MB</span></a>
             </div>
           </article>
           <article class="download-card">
             <h3>NVIDIA GPU build</h3>
             <p>For compatible NVIDIA hardware and drivers, especially if you work with large images or use Fine mode. Extract both ZIPs to the same destination, then open the shared <code>GradeMirror-GPU</code>  folder.</p>
             <div class="download-actions">
-              <a class="button button-dark" href="https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.0/GradeMirror-0.1.0-Windows-GPU-1.zip">Download GPU part 1 <span>1.35 GB</span></a>
-              <a class="button button-dark" href="https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.0/GradeMirror-0.1.0-Windows-GPU-2.zip">Download GPU part 2 <span>1.35 GB</span></a>
+              <a class="button button-dark" href="https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Windows-GPU-1.zip">Download GPU part 1 <span>1.36 GB</span></a>
+              <a class="button button-dark" href="https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Windows-GPU-2.zip">Download GPU part 2 <span>1.35 GB</span></a>
             </div>
           </article>
         </div>
         <nav class="download-links" aria-label="Download documentation">
           <a href="https://github.com/PixelCraft2026/GradeMirror/blob/main/docs/DOWNLOAD.en.md">Extraction guide and component terms ↗</a>
-          <a href="https://github.com/PixelCraft2026/GradeMirror/releases/tag/v0.1.0">Release notes and file checksums ↗</a>
-          <a href="https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.0/GradeMirror-0.1.0-Source-and-ThirdParty.zip">Download source and third-party materials <span>149 MB</span></a>
+          <a href="https://github.com/PixelCraft2026/GradeMirror/releases/tag/v0.1.1">Release notes and file checksums ↗</a>
+          <a href="https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Source-and-ThirdParty.zip">Download source and third-party materials <span>156 MB</span></a>
         </nav>
       </div>
     </section>

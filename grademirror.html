@@ -5,11 +5,11 @@
   <script src="language.js" data-english-page="grademirror-en.html"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#10151d">
-  <meta name="description" content="GradeMirror 是 Windows 本地参考仿色工具。把同景参考的色彩与明暗应用到原片，按原尺寸成片。">
+  <meta name="description" content="GradeMirror 是 Windows 本地参考仿色工具。把同景参考的色彩与明暗应用到原片，按原尺寸成片。支持 HDR 照片预览和 Ultra HDR JPEG 导出。">
   <title>GradeMirror｜把调色效果镜像回原片</title>
   <link rel="icon" href="assets/grademirror-icon.png" type="image/png">
   <link rel="stylesheet" href="grademirror.css">
-  <link rel="stylesheet" href="grademirror-showcase.css?rev=4">
+  <link rel="stylesheet" href="grademirror-showcase.css?rev=5">
   <script src="grademirror.js?rev=3" defer></script>
   <script src="grademirror-showcase.js?rev=2" defer></script>
   <link rel="stylesheet" href="pages.css">
@@ -26,6 +26,7 @@
         <a href="#compare">实拍对照</a>
         <a href="#engine">原理</a>
         <a href="#workflow">工作台</a>
+        <a href="#hdr">HDR</a>
         <a href="#devices">规格</a>
         <a href="#cli">CLI</a>
       </nav>
@@ -274,14 +275,33 @@
           <p>在 GradeMirror 中导入原片和选好的参考图。缩小看整体的色调与明暗，放大到 1:1 对照原片和结果的同一处边缘、纹理或星点。</p>
         </div>
         <figure class="gm-workbench">
-          <a href="assets/showcase/workbench.webp" target="_blank" rel="noopener" aria-label="打开 GradeMirror 工作区大图"><img src="assets/showcase/workbench.webp" alt="GradeMirror v0.1.0 工作台示意，左侧为山景原片，右侧为同景调色参考" width="1440" height="880" loading="lazy"></a>
-          <figcaption><span>v0.1.0 工作台示意 · 雾中岩峰原片与同景稿</span><a href="assets/showcase/workbench.webp" target="_blank" rel="noopener">查看大图 ↗</a></figcaption>
+          <a href="assets/showcase/workbench-v011-zh_CN.png" target="_blank" rel="noopener" aria-label="打开 GradeMirror 工作区大图"><img src="assets/showcase/workbench-v011-zh_CN.png" alt="GradeMirror v0.1.1 工作台，左侧为雾中岩峰原片，右侧为仿色强度 75% 的快速仿色结果" width="1575" height="963" loading="lazy"></a>
+          <figcaption><span>v0.1.1 工作台 · 原图与快速仿色结果 · 强度 75%</span><a href="assets/showcase/workbench-v011-zh_CN.png" target="_blank" rel="noopener">查看大图 ↗</a></figcaption>
         </figure>
         <div class="gm-feature-row">
           <article><h3>两张图，检查好再开始</h3><p>拖入原片和调色参考。程序在计算前检查格式、构图比例和资源。需要更换素材时，可在材料栏换图。</p></article>
           <article><h3>全图与 1:1 各有用处</h3><p>在原图、参考和结果之间切换布局。先看整体调色效果，再联动平移原图与结果的 1:1 局部，检查边缘与细节。</p></article>
           <article><h3>调好强度，按原尺寸另存</h3><p>按需要调整仿色强度。结果仍保留在内存中时，可以继续调整强度和导出，无需重新拟合。</p></article>
         </div>
+      </div>
+    </section>
+
+    <section class="gm-section gm-hdr" id="hdr" aria-labelledby="hdr-title">
+      <div class="shell gm-project-grid">
+        <div>
+          <p class="gm-kicker">HDR 照片 · v0.1.1 新增</p>
+          <h2 id="hdr-title">仿色后，<br>留住高光纹理。</h2>
+          <p class="gm-project-lead">云层的层次、水面的反光，都可以随仿色结果一起保留。导出时，GradeMirror 用 GMNet 估算增益图，再根据 HDR 原片的亮度还原高光细节。</p>
+          <dl class="gm-project-points">
+            <div><dt>哪些照片支持 HDR？</dt><dd>支持带 Adobe 增益图的 sRGB JPEG 和带三通道 ISO 增益图的 sRGB TIFF。不带增益图的 16 位 TIFF 按 SDR 处理。</dd></div>
+            <div><dt>切换预览，比较明暗</dt><dd>在兼容的显示器上开启 Windows HDR，即可在工作台切换 HDR 与 SDR 预览。切换预览不会改变导出设置。</dd></div>
+            <div><dt>一张照片，两种显示效果</dt><dd>识别到支持的 HDR 原片时，默认导出 Ultra HDR JPEG。支持 HDR 的查看器和屏幕可以呈现高光，普通查看器显示 SDR 底图。也可以单独导出 SDR 版本。</dd></div>
+          </dl>
+        </div>
+        <figure class="gm-hdr-panel">
+          <a href="assets/showcase/export-v011-zh_CN.png" target="_blank" rel="noopener"><img src="assets/showcase/export-v011-zh_CN.png" alt="动态范围选中 HDR · 保留高光，文件格式为 Ultra HDR JPEG，JPEG 质量为 95" width="596" height="439" loading="lazy"></a>
+          <figcaption><span>导出设置 · Ultra HDR JPEG</span><a href="assets/showcase/export-v011-zh_CN.png" target="_blank" rel="noopener">查看大图 ↗</a></figcaption>
+        </figure>
       </div>
     </section>
 
@@ -353,9 +373,9 @@
               </tbody></table>
             </div>
             <div class="gm-format-notes">
-              <p><strong>导出。</strong>结果按原片格式、位深与像素尺寸另存。ICC 与摄影 EXIF 的实际保留范围随格式而异。</p>
+              <p><strong>导出。</strong>默认在原片文件夹按原尺寸另存。可保留原格式，或选择 JPEG 并设置质量（1–100）。转换格式或生成 <a href="#hdr">HDR 衍生文件</a>时，保留已有的 sRGB ICC，不复制原片 EXIF。</p>
               <p><strong>色彩。</strong>以 sRGB 工作。RAW、HEIC／AVIF、非 sRGB 色彩配置的图片与透明图需先转换成兼容的 RGB 文件。</p>
-              <p><strong>验证范围。</strong>最新版本已在本机使用一张富士 102 MP（11,648 × 8,736 像素）16 位 TIFF 通过全流程测试，覆盖快速仿色、精细处理、原尺寸导出和工程重建。可用尺寸仍取决于处理路线与机器资源。</p>
+              <p><strong>验证范围。</strong>本机曾使用一张富士 102 MP（11,648 × 8,736 像素）16 位 TIFF 通过全流程测试，覆盖快速仿色、精细处理、原尺寸导出和工程重建。可用尺寸仍取决于处理路线与机器资源。</p>
             </div>
           </div>
         </div>
@@ -402,30 +422,30 @@
     <section class="gm-section downloads" id="download" aria-labelledby="download-title">
       <div class="shell">
         <header class="gm-heading">
-          <div><p class="gm-kicker">GradeMirror v0.1.0 · Windows x64 便携版</p><h2 id="download-title">下载 GradeMirror。</h2></div>
+          <div><p class="gm-kicker">GradeMirror v0.1.1 · Windows x64 便携版</p><h2 id="download-title">下载 GradeMirror。</h2></div>
           <p>CPU 版和 GPU 版任选一套。解压后双击程序目录里的 <code>GradeMirror.exe</code>，所需的运行库已随包提供。</p>
         </header>
         <div class="download-grid">
           <article class="download-card">
             <h3>CPU 版</h3>
-            <p>没有兼容的 NVIDIA 显卡，或想先跑一次快速仿色，可以选这个版本。一个 ZIP，完整解压后打开 <code>GradeMirror-CPU</code> 文件夹。</p>
+            <p>没有兼容的 NVIDIA 显卡，或使用 <strong>GeForce RTX 50 系列</strong>，请选择 CPU 版。完整解压一个 ZIP 后，打开 <code>GradeMirror-CPU</code> 文件夹。</p>
             <div class="download-actions">
-              <a class="button button-dark" href="https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.0/GradeMirror-0.1.0-Windows-CPU.zip">下载 CPU 版 <span>354 MB</span></a>
+              <a class="button button-dark" href="https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Windows-CPU.zip">下载 CPU 版 <span>361 MB</span></a>
             </div>
           </article>
           <article class="download-card">
             <h3>NVIDIA GPU 版</h3>
             <p>适合有兼容 NVIDIA 显卡和驱动、常处理大图或使用精细模式的用户。下载两个 ZIP，分别解压到同一目标目录，再进入共同的 <code>GradeMirror-GPU</code> 文件夹。</p>
             <div class="download-actions">
-              <a class="button button-dark" href="https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.0/GradeMirror-0.1.0-Windows-GPU-1.zip">下载 GPU 第 1 包 <span>1.35 GB</span></a>
-              <a class="button button-dark" href="https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.0/GradeMirror-0.1.0-Windows-GPU-2.zip">下载 GPU 第 2 包 <span>1.35 GB</span></a>
+              <a class="button button-dark" href="https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Windows-GPU-1.zip">下载 GPU 第 1 包 <span>1.36 GB</span></a>
+              <a class="button button-dark" href="https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Windows-GPU-2.zip">下载 GPU 第 2 包 <span>1.35 GB</span></a>
             </div>
           </article>
         </div>
         <nav class="download-links" aria-label="下载相关说明">
           <a href="https://github.com/PixelCraft2026/GradeMirror/blob/main/docs/DOWNLOAD.md">解压步骤与组件条款 ↗</a>
-          <a href="https://github.com/PixelCraft2026/GradeMirror/releases/tag/v0.1.0">发行说明与文件校验 ↗</a>
-          <a href="https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.0/GradeMirror-0.1.0-Source-and-ThirdParty.zip">下载源码与第三方材料 <span>149 MB</span></a>
+          <a href="https://github.com/PixelCraft2026/GradeMirror/releases/tag/v0.1.1">发行说明与文件校验 ↗</a>
+          <a href="https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Source-and-ThirdParty.zip">下载源码与第三方材料 <span>156 MB</span></a>
         </nav>
       </div>
     </section>
