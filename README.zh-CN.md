@@ -52,7 +52,9 @@ GradeMirror 是一款在 Windows 本地运行的参考仿色工具。导入原�
 
 ## 下载与启动
 
-GradeMirror v0.1.1 正式版现已发布，支持 Windows x64。
+[GradeMirror v0.1.1](https://github.com/PixelCraft2026/GradeMirror/releases/tag/v0.1.1) 正式版现已发布，支持 Windows x64。
+
+使用 **GeForce RTX 50 系列**显卡的用户，请下载 [CPU 便携版](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Windows-CPU.zip)。v0.1.1 暂不支持该系列显卡的 GPU 加速。
 
 | 设备 | 下载 | 启动 |
 |---|---|---|
@@ -60,6 +62,13 @@ GradeMirror v0.1.1 正式版现已发布，支持 Windows x64。
 | 兼容 NVIDIA 显卡 | [GPU 第 1 包](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Windows-GPU-1.zip) ＋ [GPU 第 2 包](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Windows-GPU-2.zip) | 两包分别全部解压到同一个上级目录，再从合成的 `GradeMirror-GPU` 文件夹启动。 |
 
 两版均随附运行环境，解压后即可启动。GPU 版还需要兼容的 NVIDIA 驱动。下载前请查看适用的组件约定。[下载指南](docs/DOWNLOAD.md) · [发布说明与 SHA-256](docs/RELEASE-v0.1.1.md) · [Microsoft 组件约定](docs/MSVC-RECIPIENT-TERMS.md) · [NVIDIA 组件约定](docs/NVIDIA-RECIPIENT-TERMS.md)
+
+### v0.1.1 相比 v0.1.0 有哪些更新？
+
+- **HDR 预览与导出**　检测到支持的 HDR 原片时，默认导出 Ultra HDR JPEG，也可选择 SDR。工作台可切换 HDR 和 SDR 预览，切换预览不会改变导出设置。
+- **保存位置与格式**　默认将成片另存到原图所在文件夹。SDR 导出可保留原格式，也可将 TIFF 等图片另存为 JPEG，质量可调至 1–100。
+- **配对与工程保存**　修复了参考图缩放时因一像素取整误差导致的比例误判，也缩短了工程保存时的临时文件名，减少路径过长引起的写入失败。
+- **界面与兼容性**　修复高缩放比例下仿色强度和 JPEG 质量数字显示不全的问题。改进 Windows 系统组件识别和 CPU 任务提交检查，加强 GPU 工作进程隔离。Nahimic 冲突仍待原机复测。
 
 ### CPU 版和 GPU 版怎么选
 
@@ -82,9 +91,16 @@ GradeMirror v0.1.1 正式版现已发布，支持 Windows x64。
 2. 先在全图视图看岩壁与雾气的冷暖，再切到 1:1 联动查看同一处山脊、岩面纹理和过渡。按需要调整仿色强度。如果局部色差还需要校正，可在兼容的快速工程上继续精细处理。
 3. 选择导出格式，按原片尺寸另存。保存位置默认为原片所在文件夹。保留 `.grademirror` 工程，之后可使用配方恢复结果。
 
-![GradeMirror preview.50 工作台示意，左侧为雾中岩峰原片，右侧为同景调色参考](docs/images/workbench-preview50-zh_CN.png)
+![GradeMirror v0.1.1 工作台，左侧是雾中岩峰原图，右侧是快速仿色结果](docs/images/workbench-v011-zh_CN.png)
 
-图为 preview.50 工作台示意。左右两栏用于展示雾中岩峰的原片和同景参考。
+v0.1.1 工作台示意。这里用 1536 × 2304 的示例图对比原图和已保存的快速仿色结果，仿色强度为 75%。
+
+<details>
+<summary>查看 v0.1.1 的 HDR 导出设置</summary>
+
+<p align="center"><img src="docs/images/export-v011-zh_CN.png" width="530" alt="HDR 导出设置示例，选择 Ultra HDR JPEG，质量为 95"></p>
+
+</details>
 
 ## 快速与精细
 

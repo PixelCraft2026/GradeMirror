@@ -52,7 +52,9 @@ Switch between the original and the draft to check that the ridgeline, prominent
 
 ## Download and launch
 
-GradeMirror v0.1.1 is available for Windows x64.
+[GradeMirror v0.1.1](https://github.com/PixelCraft2026/GradeMirror/releases/tag/v0.1.1) is available for Windows x64.
+
+**GeForce RTX 50 series** users should download the [CPU edition](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Windows-CPU.zip). Version 0.1.1 does not support GPU acceleration on these cards.
 
 | Device | Download | Launch |
 |---|---|---|
@@ -60,6 +62,13 @@ GradeMirror v0.1.1 is available for Windows x64.
 | Compatible NVIDIA GPU | [GPU part 1](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Windows-GPU-1.zip) + [GPU part 2](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Windows-GPU-2.zip) | Use **Extract All** on both ZIPs, choose the same parent directory both times, then open `GradeMirror.exe` from the resulting `GradeMirror-GPU` folder. |
 
 Both editions include their runtimes. The GPU edition also requires a compatible NVIDIA driver. Review the applicable component terms before downloading. [Download guide](docs/DOWNLOAD.en.md) · [Release notes and SHA-256](docs/RELEASE-v0.1.1.md) · [Microsoft component terms](docs/MSVC-RECIPIENT-TERMS.en.md) · [NVIDIA component terms](docs/NVIDIA-RECIPIENT-TERMS.en.md)
+
+### What changed from v0.1.0 to v0.1.1?
+
+- **HDR preview and export.** Supported HDR originals default to Ultra HDR JPEG export. You can also export SDR. Switching between HDR and SDR previews in the workspace leaves your export settings unchanged.
+- **Export location and format.** GradeMirror saves a copy next to the original by default. For SDR, keep the original format or save a TIFF or another supported input as a JPEG with quality from 1 to 100.
+- **Image pairing and project saves.** GradeMirror now accepts a one-pixel rounding difference when a reference is resized. Shorter temporary filenames help prevent long paths from interrupting project saves.
+- **Interface and compatibility.** Match strength and JPEG quality values now display correctly at high display scaling. This release improves Windows component detection, CPU job checks and GPU worker isolation. A retest with Nahimic on the affected PC is still pending.
 
 ### Choosing CPU or GPU
 
@@ -82,9 +91,16 @@ Use your own original and a graded reference of the same scene. Each image must 
 2. Compare rock and mist tones in the full view, then use the linked 1:1 view to inspect the same ridgeline and rock texture. Adjust the grade strength as needed. If you still see local color differences, a compatible Fast project can continue to Fine processing.
 3. Choose an export format and save a full-size copy. The folder defaults to the original photo’s location. Keep the `.grademirror` project if you want to render the grade again later.
 
-![GradeMirror preview.50 workspace illustration with the misty-peaks original on the left and the graded reference on the right](docs/images/workbench-preview50-en.png)
+![GradeMirror v0.1.1 workspace with the original misty peaks on the left and the Fast result on the right](docs/images/workbench-v011-en.png)
 
-This preview.50 workspace illustration shows the two image roles after import.
+The v0.1.1 workspace shows a 1536 × 2304 example alongside its saved Fast result at 75% match strength.
+
+<details>
+<summary>View HDR export settings in v0.1.1</summary>
+
+<p align="center"><img src="docs/images/export-v011-en.png" width="530" alt="Example export settings with Ultra HDR JPEG selected and quality set to 95"></p>
+
+</details>
 
 ## Fast and Fine
 
