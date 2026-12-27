@@ -33,7 +33,7 @@ def candidates(source,reference,quality,operation,env,facts,device,producer=None
     rows=[]
     for kind in ("gpu","cpu","mixed"):
         reasons=[]
-        profile="cpu" if kind=="cpu" else "cu124"
+        profile="cpu" if kind=="cpu" else rt.gpu_bundle.ROLE
         role=env.get(profile)
         if not role:
             reasons.append("MISSING_"+profile.upper())
@@ -100,19 +100,19 @@ def saved_timing_scope(source, rows, env):
 
 def device_status(env):
     from .devices import present_nvidia, snapshot
-    if "cu124" not in env:
+    if rt.gpu_bundle.ROLE not in env:
         return dict(state="CPU_EDITION", device=None, source="bundle manifest")
     try:
         if not present_nvidia():
             return dict(state="NO_NVIDIA", device=None, source="Windows SetupAPI")
-        if not (env["cu124"].get("gpu") or {}).get("available"):
+        if not (env[rt.gpu_bundle.ROLE].get("gpu") or {}).get("available"):
             return dict(state="LIGHT_NVIDIA_NO_SUPPORTED_DEVICE", device=None, source="bundle manifest")
-        devices=snapshot(nvidia_tool(),env["cu124"],all_devices=True)
+        devices=snapshot(nvidia_tool(),env[rt.gpu_bundle.ROLE],all_devices=True)
         device=min(devices,key=lambda row:(-row["free_mib"],-row["total_mib"],row["uuid"].lower()))
         return dict(state="NVIDIA_DEVICE_SELECTED", device=device, devices=devices, source="Windows SetupAPI + signed NVIDIA query")
     except (GMError,OSError) as error:
         return dict(state=getattr(error,"code","LIGHT_DEVICE_ENUMERATION_FAILED"),
-                    device=None, message=str(error), source="Windows SetupAPI / signed NVIDIA query")
+                    device=None, rejected=getattr(error,"rejected",[]), message=str(error), source="Windows SetupAPI / signed NVIDIA query")
 
 
 def _gpu_shortfall(row, device):

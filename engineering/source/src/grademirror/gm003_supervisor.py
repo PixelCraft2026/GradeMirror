@@ -166,8 +166,27 @@ def _session_spec(run: Path, session_dir: Path, mode: str, output: Path, project
     return spec
 
 
+def _read_startup_host(path: Path):
+    # The owner publishes the identity by atomic replace. On Windows the
+    # entry can be visible briefly before another handle can open it.
+    # Re-open the same file, never reuse a sample or treat absence as success.
+    try:
+        return strict_load(path)
+    except PermissionError:
+        if os.name != "nt":
+            raise
+    for delay in (.01, .02, .04):
+        time.sleep(delay)
+        try:
+            return strict_load(path)
+        except PermissionError:
+            continue
+    time.sleep(.08)
+    return strict_load(path)
+
+
 def start_session(run: Path, session_dir: Path, mode: str, output: Path, project_revision: str,
-                  *, inputs: dict | None = None, client_identity: dict | None = None):
+                  *, inputs: dict | None = None, client_identity: dict | None = None, startup_monitor=None):
     from .resource_execution.binding import pointer,worker_check
     bound_resource=pointer(run)
     if bound_resource is not None:worker_check(run,'host',bound_resource)
@@ -195,10 +214,13 @@ def start_session(run: Path, session_dir: Path, mode: str, output: Path, project
         from .light.runtime import operation, worker
         if operation() is not None:
             argv,env=worker("owner",(session_dir,),session_dir)
+        from .light.runtime import fast_worker_profile
+        from .winproc import DETACHED_PROCESS
+        flags = DETACHED_PROCESS if fast_worker_profile() == "detached" else subprocess.CREATE_NO_WINDOW
         proc = subprocess.Popen(argv,
             cwd=ROOT if operation() is not None else session_dir,
             env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-            stderr=log, close_fds=True, creationflags=subprocess.CREATE_NO_WINDOW)
+            stderr=log, close_fds=True, creationflags=flags)
     except OSError as exc:
         # CreateProcess failed: no process handle or child was created. Record
         # this separately from an owned child that required an actual wait.
@@ -214,6 +236,8 @@ def start_session(run: Path, session_dir: Path, mode: str, output: Path, project
         while time.monotonic() < deadline:
             if (run / "cancel.signal").exists():
                 raise GMError("CANCELLED", "Session startup cancelled", 8)
+            if startup_monitor is not None:
+                startup_monitor(proc.pid, session_dir)
             if (session_dir / "host-ready.json").is_file():
                 ready = strict_load(session_dir / "host-ready.json")
                 spec["pipe_address"] = ready["ipc_address"]
@@ -233,9 +257,19 @@ def start_session(run: Path, session_dir: Path, mode: str, output: Path, project
         if not ready_ok:
             try:
                 atomic_json(session_dir / "startup-failure.json", {"owner_pid": proc.pid,
-                    "observed_exit_code": proc.poll(), "recorded_at": time.time()})
+                    "session_id": spec["session_id"], "observed_exit_code": proc.poll(),
+                    "recorded_at": time.time()})
             except OSError:
                 pass  # The retained owner handle is still available.
+            if (proc.poll() is None and startup_monitor is not None
+                    and spec.get("light_exact_exit") and spec.get("backend_id") is None):
+                # Give this owner a bounded opportunity to reap its own Job
+                # and record actual host-handle and empty-tree waits. The
+                # unchanged pool still rejects missing or mismatched evidence.
+                try:
+                    proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    pass
             if proc.poll() is None:
                 proc.terminate()  # retained Popen process handle, not a reused PID
             try:
@@ -306,7 +340,7 @@ def _compute_failure_error(run: Path, *, typed_cuda_oom=False) -> GMError:
 
 
 def run_compute(run: Path, mode: str, policy: dict, *, cancel_path: Path | None = None,
-                other_identities: tuple[dict, ...] = ()):
+                other_identities: tuple[dict, ...] = (), prepare_session=None):
     from .light.resources import active_plan
     dynamic = active_plan()
     if dynamic is not None:
@@ -336,7 +370,74 @@ def run_compute(run: Path, mode: str, policy: dict, *, cancel_path: Path | None 
         from .light.runtime import operation, worker as light_worker
         if operation() is not None:
             argv,env=light_worker("gpu",(mode,run),run)
-        worker = job.spawn(argv,str(run),env)
+        from .light.runtime import fast_worker_profile
+        launch_profile = fast_worker_profile()
+        concurrent = prepare_session is not None and launch_profile == "detached"
+        launch = None
+
+        def create_worker():
+            nonlocal worker
+            # Assign on the spawning thread so that even a concurrent owner
+            # failure leaves a retained identity for the existing cleanup.
+            worker = job.spawn(argv, str(run), env, launch_profile=launch_profile)
+
+        if not concurrent:
+            create_worker()
+        if prepare_session is not None:
+            # The worker may verify libraries and initialize its device while
+            # the session starts. It cannot execute a fit before compute-spec.
+            from .winproc import process_identity
+
+            def monitor(pid, session_dir):
+                nonlocal peak_aggregate, peak_aggregate_lower_bound, aggregate_samples
+                if launch is not None:
+                    # start_session calls this before every host-ready test.
+                    # The Job and its process handle are not used until joined.
+                    launch.result()
+                if job.poll() is not None:
+                    raise _compute_failure_error(run, typed_cuda_oom=True)
+                job.memory_peak()
+                identities = [('control', current_identity()), ('worker', worker)]
+                who = process_identity(pid)
+                if not who or who.get('unknown'):
+                    raise GMError("SESSION_IDENTITY_INVALID", "Missing session owner", 9)
+                identities.append(('session_owner', who))
+                marker = session_dir / "host-process.json"
+                if marker.is_file():
+                    identities.append(('host', _read_startup_host(marker) if concurrent else strict_load(marker)))
+                sample = sample_processes(identities, snapshots=[job.member_snapshot()],
+                    required_roles=[key for key, _ in identities], include_lifetime_peaks=True)
+                observations.take("numeric_startup", identities, job_highwater=job.peak_job_memory_bytes,
+                                  measurement=sample)
+                total = sample["known_partial_rss_bytes"]
+                if not sample["rss_complete"] or total is None:
+                    # The periodic observer may have skipped this exact sample.
+                    try:
+                        atomic_json(run / "startup-incomplete-memory.json", sample)
+                    except (OSError, ValueError, TypeError):
+                        pass
+                    raise GMError("RAM_POOL_LIMIT", "Startup memory coverage unknown", 5)
+                aggregate_samples += 1
+                peak_aggregate = max(peak_aggregate or 0, total)
+                peak_aggregate_lower_bound = max(peak_aggregate_lower_bound or 0, total)
+                if total > policy["aggregate_ram_limit_bytes"] or job.peak_tree_rss_bytes > limit:
+                    raise GMError("RAM_POOL_LIMIT", "Concurrent startup exceeded memory budget", 5)
+                if time.monotonic()-started > policy["wall_limit_s"]:
+                    raise GMError("WALL_TIMEOUT", "Compute startup exceeded deadline", 5)
+
+            if concurrent:
+                from concurrent.futures import ThreadPoolExecutor
+                from contextvars import copy_context
+                # This path already passed the parallel startup memory budget.
+                # Overlap Windows process creation only. The original owner,
+                # host, memory checks and pool bind still precede compute-spec.
+                # Always join before any termination, wait, or close of the Job.
+                with ThreadPoolExecutor(max_workers=1, thread_name_prefix="gm-gpu-create") as pool:
+                    launch = pool.submit(copy_context().run, create_worker)
+                    other_identities = prepare_session(monitor)
+                    launch.result()
+            else:
+                other_identities = prepare_session(monitor)
         roles = [('control', current_identity()), ('worker', worker)]
         roles.extend((('session_owner', 'host')[i] if i < 2 else 'session_related', who)
                      for i, who in enumerate(other_identities))

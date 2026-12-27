@@ -18,11 +18,11 @@ def registry():
             core_sha256=module.CORE_SHA256,runtime=module.RUNTIME,geometry_bits='Existing RGB8/16 native bounds; fine calibrated and legacy envelopes distinct',
             tile_side=512,halo='one pixel for interior R0 render',threads=4,cancellation='Existing worker/tile boundaries',
             estimated_seconds=None,time_contract='Existing operation deadline, not ETA',production_qualified=False,
-            evidence=['docs/results/GM-014-product-review-20261022-v1.md']))
+            evidence=[]))
     rows += [dict(id='resident-export',status='EXISTING_RESIDENT_EXPORT',automatic_eligible=False,
         operations=['export'],runtime='existing source-format host',geometry_bits='Existing RGB8/16 source format',
         tile_side=None,threads=4,cancellation='Existing host export boundaries',estimated_seconds=None,
-        time_contract='Existing export deadline, not ETA',production_qualified=False,evidence=['docs/results/GM-021-product-review-20261023-v1.md'])]
+        time_contract='Existing export deadline, not ETA',production_qualified=False,evidence=[])]
     for name,status,gap in (('cuda-r0-cpu-lld10-v1','SCOPED_ENGINEERING_ONLY','Only fixed manual saved-recipe replay; no first fit chain or general CPU qualification'),
                             ('cpu-r0','UNAVAILABLE_OR_UNQUALIFIED','No qualified CPU R0 fit/render'),
                             ('gpu-stripes','UNAVAILABLE_OR_UNQUALIFIED','No qualified alternate blocks or threads')):
@@ -30,7 +30,7 @@ def registry():
             core_rows=512 if name=='cuda-r0-cpu-lld10-v1'else None,tile_side=512,threads=4,
             runtime=dict(numpy='1.26.4',torch='2.5.1+cu124',interop=1),geometry_bits='Fixed GM020/021 RGB8 single-image evidence only',
             cancellation='Existing bounded block and exact owned exit',estimated_seconds=None,time_contract='Frozen historical deadlines, not ETA',
-            gap=gap,production_qualified=False,evidence=['docs/results/GM-020-product-review-20261023-v1.md','docs/results/GM-021-R3-product-review-20261023-v1.md']))
+            gap=gap,production_qualified=False,evidence=[]))
     from ..hybrid_replay.contract import execution_contract, cpu_bindings
     for row in rows:
         row['policy_version']=POLICY
@@ -44,8 +44,7 @@ def registry():
             row.update(status='SCOPED_FIT_AND_REPLAY_EVIDENCE',operations=['fit','replay'],
                 gap='Fixed GM-027/028 photo pair, device, runtime and CPU512 only; no general CPU or new-policy execution qualification',
                 geometry_bits='Exact GM-027/028 RGB8 photo identities and geometry; current core_rows=512',
-                evidence=['docs/results/GM-027-product-review-20261026-v1.md',
-                          'docs/results/GM-028-product-review-20261026-v1.md'])
+                evidence=[])
     return rows
 
 def registry_v2():
@@ -55,7 +54,7 @@ def registry_v2():
         if row['id']=='cuda-r0-cpu-lld10-v1':row['qualification_scopes']=registration()
     rows.append(dict(id='cpu256',status='HISTORICAL_NUMERICAL_EVIDENCE_ONLY_CURRENT_WIRING_FIXED_512',
         operations=[],core_rows=256,advisory_eligible=False,automatic_eligible=False,
-        production_qualified=False,evidence=['docs/results/GM-020-product-review-20261023-v1.md']))
+        production_qualified=False,evidence=[]))
     return rows
 
 def registry_v3():
@@ -65,7 +64,7 @@ def registry_v3():
         if row['id']=='cuda-r0-cpu-lld10-v1':
             row.update(status='FIXED_PAIR_NATIVE512_REPLAY_ACCEPTED',
                 qualification_scopes=registration_v3(),
-                evidence=row['evidence']+['docs/results/GM-041-product-review-20261029-v1.md'],
+                evidence=row['evidence'],
                 gap='C14 exact replay scope only; current fit, other pairs, CPU256 and new-policy execution unqualified')
     return rows
 

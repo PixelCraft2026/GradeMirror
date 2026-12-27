@@ -124,7 +124,7 @@ def gpu_module_stop(store, route):
         return None
     cleanup = record("cleanup.json")
     worker = cleanup.get("worker")
-    if (not isinstance(worker, dict) or Path(worker.get("image_path", "")) != portable.executable("cu124")
+    if (not isinstance(worker, dict) or Path(worker.get("image_path", "")) != portable.executable(portable.gpu_role())
             or any(type(entry.get(k)) is not int or entry[k] <= 0 or entry[k] != worker.get(k)
                    for k in ("pid", "creation_time"))):
         return None

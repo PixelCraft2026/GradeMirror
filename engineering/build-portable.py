@@ -54,7 +54,7 @@ sys.stdout.reconfigure(encoding="utf-8")
 sys.stderr.reconfigure(encoding="utf-8")
 os.chdir(root)
 sys.addaudithook(hook)
-from build_support import bootstrap,canon,code_archive,install_staged
+from build_support import bootstrap,canon,code_archive,copy_verified
 
 def ident(p):
     with p.open("rb") as f:
@@ -118,9 +118,14 @@ def wheel_members(row):
             folded=rel.casefold()
             if folded in files:
                 raise ValueError("Duplicate wheel member "+rel)
-            target=pool/rel
+            # Keep the unpack cache separate from the importable tree.
+            # Archive SHA-256 plus member path identifies each private slot.
+            target=pool/hashlib.sha256(rel.encode("utf-8")).hexdigest()
             target.parent.mkdir(parents=True,exist_ok=True)
-            tmp=target.with_name(target.name+".gm093-stage")
+            # Each wheel has a new private pool. Materialize into a new
+            # file there. Do not rename scanner-held DLLs or touch an existing path.
+            # Publish links only after the complete wheel passes CRC/length checks.
+            tmp=target
             with z.open(info) as src,tmp.open("xb") as dst:
                 completed=0
                 sync_interval=32*1024**2
@@ -135,7 +140,8 @@ def wheel_members(row):
                 if completed>=sync_interval:
                     dst.flush()
                     os.fsync(dst.fileno())
-            install_staged(tmp,target)
+            if target.stat().st_size != info.file_size:
+                raise ValueError("Wheel member size mismatch: "+rel)
             files[folded]=[rel,target,ident(target)]
     record_index=[entry[0].removesuffix("METADATA")+"RECORD" for entry in files.values()
                   if entry[0].count("/")==1 and entry[0].endswith(".dist-info/METADATA")]
@@ -146,7 +152,7 @@ def wheel_members(row):
     csv.writer(buf,lineterminator="\n").writerows(
         [(rel,"sha256="+base64.urlsafe_b64encode(bytes.fromhex(binding["sha256"])).decode().rstrip("="),binding["bytes"])
          for rel,_,binding in sorted(files.values())]+[(record,"","")])
-    dest=pool/record
+    dest=pool/hashlib.sha256(record.encode("utf-8")).hexdigest()
     dest.write_bytes(buf.getvalue().encode("utf-8"))
     files[record.casefold()]=[record,dest,ident(dest)]
     return files,withheld
@@ -211,7 +217,7 @@ try:
             for name,_ in inventory[role].values():
                 link(root/"roles"/role/name,target/"runtime"/role/"Lib/site-packages"/name)
         result["editions"][edition]={"roles":{k:len(inventory[k]) for k in product_roles}}
-    built,index,archive=code_archive(out/"cpu")
+    built,index,archive=code_archive(out/"cpu",gpu_sources=out/"gpu",gpu_output=out/"gpu")
     link(out/"cpu/runtime/grademirror-code.zip",out/"gpu/runtime/grademirror-code.zip")
     res.update(source_build=built,code_archive=archive,modules=len(index["members"]))
     old=out/"cpu/runtime/cpython/python312.zip"
@@ -234,9 +240,7 @@ try:
             if p.is_file() and p.suffix in (".dll",".pyd"):
                 d=dlls/p.name
                 if ed=="cpu":
-                    tmp=d.with_suffix(d.suffix+".stage")
-                    shutil.copyfile(p,tmp)
-                    install_staged(tmp,d)
+                    copy_verified(p,d,ident(p))
                 else:
                     link(out/"cpu/runtime/cpython/DLLs"/p.name,d)
         for p in sorted((root/"source").rglob("*")):
@@ -260,10 +264,10 @@ try:
             assert len(data)==entry["bytes"] and hashlib.sha256(data).hexdigest()==entry["sha256"]
             d=one/name
             d.parent.mkdir(parents=True,exist_ok=True)
-            tmp=d.with_name(d.name+".stage")
-            with tmp.open("xb") as f:
+            with d.open("xb") as f:
                 f.write(data)
-            install_staged(tmp,d)
+            if ident(d)!=dict(bytes=entry["bytes"],sha256=entry["sha256"]):
+                raise ValueError("ExifTool file differs")
             link(d,two/name)
         component=dict(schema="exiftool-component-v1",version="13.60",relative_root="13.60",
                        download=dict(exif["archive"],installer=False,official_page="https://exiftool.org/"),
@@ -296,9 +300,7 @@ try:
         for name in ("python3.dll","vcruntime140_1.dll"):
             dest=dst/"_internal"/name
             if not dest.exists():
-                with (tool/name).open("rb") as src, dest.with_suffix(".stage").open("xb") as target:
-                    shutil.copyfileobj(src,target)
-                install_staged(dest.with_suffix(".stage"),dest)
+                copy_verified(tool/name,dest,ident(tool/name))
         profiles=("control","io","cpu","solver")+(("cu124",) if ed=="gpu" else ())
         for role in profiles:
             work=dst/"workers"/role
@@ -331,8 +333,8 @@ try:
             members={k:v for k,v in rows.items() if k.startswith(f"runtime/{role}/") or k==exe}
             identity=[n for n in members if n.endswith(("/METADATA","/WHEEL","/RECORD"))]+[exe]
             roles[role]=dict(info,exe=exe,files=sorted(members),identity=sorted(identity),inventory_sha256=digest(members))
-        manifest=dict(schema=fixed["schema"],version="0.1.1",edition=ed,files=rows,
-            distribution="gm103-offline-review-only",execution_layout="PORTABLE_PYINSTALLER_ONEDIR_V1",
+        manifest=dict(schema=fixed["schema"],version="0.1.2",edition=ed,files=rows,
+            distribution="GradeMirror-0.1.2",channel="Compatibility" if ed=="gpu" else "CPU",execution_layout="PORTABLE_PYINSTALLER_ONEDIR_V1",
             eta_compatibility="UNQUALIFIED",runtime_parent_sha256=fixed["runtime_sha256"],
             runtime_sha256=digest(roles),build=built,production_flags=fixed["production_flags"],
             prior_production_flags=fixed["production_flags"],bundled_roles=roles,windows_components=fixed["windows_components"],

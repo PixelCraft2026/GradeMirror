@@ -368,16 +368,35 @@ def fit_new_pair(project_path: Path, store_root: Path, output_root: Path,
             gpu = _wait_gpu(path, 120, fine=fine,resource=inputs['_gpu_resource'],operation='fit')
             output_root.mkdir(parents=True, exist_ok=False)
             session = path / "session"
-            session_spec, owner, host = start_session(path, session, "development_pair",
-                output_root, "r000002", inputs=inputs, client_identity=client_identity)
-            pool.bind(reservation["token"], session_spec["session_id"], owner, host)
-            _compute_spec(path, output_root / "recipe", gpu, inputs=inputs)
-            ops.transition(job, attempt, "RUNNING", "fit_render", "FIT_COMPUTE",
-                           owner=current_identity(), launcher=owner, host=host)
+            session_spec = None
+
+            def prepare_session(monitor=None):
+                nonlocal session_spec, owner, host
+                session_spec, owner, host = start_session(path, session, "development_pair",
+                    output_root, "r000002", inputs=inputs, client_identity=client_identity,
+                    startup_monitor=monitor)
+                pool.bind(reservation["token"], session_spec["session_id"], owner, host)
+                ops.transition(job, attempt, "RUNNING", "fit_render", "FIT_COMPUTE",
+                               owner=current_identity(), launcher=owner, host=host)
+                # Publish only after retained host identity checks and pool binding.
+                _compute_spec(path, output_root / "recipe", gpu, inputs=inputs)
+                return owner, host
+
+            parallel = False
+            if portable and not fine:
+                from .light.runtime import operation
+                from .adaptive_execution.memory_snapshot import ram_facts
+                plan = operation()
+                if plan and not plan.get("validation_evidence") and plan["operation"] == "fit":
+                    facts = ram_facts()
+                    parallel = _parallel_start(facts, budget, plan)
+            if not parallel:
+                prepare_session()
             policy = {"ram_limit_bytes": budget["compute"], "aggregate_ram_limit_bytes": budget["pool"],
                       "fit_limit_s": seconds, "render_limit_s": seconds, "wall_limit_s": max(1,seconds-(time.monotonic()-started)) if fine else seconds}
             compute, cleanup = run_compute(path, "development_pair", policy,
-                cancel_path=path / "cancel.signal", other_identities=(owner, host))
+                cancel_path=path / "cancel.signal", other_identities=() if parallel else (owner, host),
+                prepare_session=prepare_session if parallel else None)
             from .refinement import expected_fit_count
             fitted=expected_fit_count(semantics)
             if compute["fit_count"] != fitted or compute["render_count"] != 1:
@@ -792,7 +811,7 @@ def _cleanup_owned_export_temp(path, spec, session):
 
 def _cleanup_owned_export_temp_locked(path, spec, session):
     import os
-    import re
+    from .gm004a_export import matches_staging_name
     key = spec["request_key"]
     from .adaptive_execution.portable_contract import export_transaction
     transaction = export_transaction(session, hashlib.sha256(key.encode("utf-8")).hexdigest())
@@ -807,7 +826,7 @@ def _cleanup_owned_export_temp_locked(path, spec, session):
     if (request.get("operation_job_id") != spec["job_id"] or request.get("operation_attempt_id") != spec["attempt_id"]
             or saved.get("request_key") != key or saved.get("destination") != str(destination)
             or destination.exists() or temporary.parent != destination.parent
-            or re.fullmatch(r"\.gm004a-" + hashlib.sha256(key.encode()).hexdigest()[:12] + r"-[0-9a-f]{32}\.partial", temporary.name) is None):
+            or not matches_staging_name(temporary.name, key, saved.get("operation_id"))):
         raise GMError("EXPORT_CLEANUP_CONFLICT", "Unpublished staging binding differs", 7)
     temporary = writable_destination(temporary, Path(spec["semantics"].get("publication_root", session_spec["output_root"])),
         forbidden=(session_spec["source_path"], session_spec["reference_path"]), allow_existing=True)
@@ -1137,3 +1156,23 @@ def export(store_root: Path, job_id: str, attempt_id: str, binding: dict,
             _cleanup_owned_export_temp(path, spec, session)
             exc.resident_lost = True
         raise
+
+def _parallel_start(facts, budget, plan):
+    # Pool limits refer to commit. For a measured dynamic plan, use the
+    # aggregate resident cap (including guards) twice for startup overlap.
+    # All per-stage admissions, process limits and live checks still apply.
+    limit = budget["pool"] + 1024**3
+    physical = facts["physical"].get("available_bytes")
+    commit = facts["commit"].get("headroom_bytes")
+    if type(physical) is not int or type(commit) is not int or commit < limit:
+        return False
+    selected = plan.get("selection") or {}
+    admission = selected.get("admission") or {}
+    startup = (admission.get("startup") or {}).get("ram")
+    jobs = selected.get("jobs") or {}
+    if (selected.get("profile") == "cu124" and selected.get("backend") == "gpu"
+            and admission.get("state") == "DYNAMIC" and type(startup) is int
+            and startup > 0 and startup == jobs.get("tree_rss")
+            and budget["pool"] == (jobs.get("pool") or {}).get("pool")):
+        limit = min(limit, max(2 * startup, startup + 2 * 1024**3))
+    return physical >= limit

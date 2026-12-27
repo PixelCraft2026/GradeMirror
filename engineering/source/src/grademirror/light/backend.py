@@ -263,8 +263,16 @@ class Backend(EngineBackend):
                 if self.validation is not None:
                     return self.validation.reuse(store,saved)
                 return self._reuse(store,saved)
-            view,src,ref,a,b,quality,op,producer=self.inspect(project,operation)
-            env=rt.snapshot()
+            if operation=="fit" and self.validation is None:
+                from concurrent.futures import ThreadPoolExecutor
+                from contextvars import copy_context
+                with ThreadPoolExecutor(max_workers=1) as pool:
+                    roles=pool.submit(copy_context().run,rt.snapshot)
+                    view,src,ref,a,b,quality,op,producer=self.inspect(project,operation)
+                    env=roles.result()
+            else:
+                view,src,ref,a,b,quality,op,producer=self.inspect(project,operation)
+                env=rt.snapshot()
             self._check_fast_cpu_plan(project,view,a,b,quality,op,producer,env)
             prefer=self._operation_preferences.pop(key,None) or self.preference()
             qualification=getattr(self.validation,"capacity_qualification",None)
@@ -355,9 +363,13 @@ class Backend(EngineBackend):
                             client_identity=self._client_identity(),execution_backend=BACKEND_ID,allow_experimental=True,
                             execution_manifest=Path(view["light_recipe"]),source_path=src,reference_path=ref)
                     return dict(self._with_source_metadata(store,reply),output_root=str(output),light_backend="mixed")
-                if operation=="fit" and op!="replay":
-                    return dict(super().fit_new_pair(project,store,output,key)["result"],light_backend="gpu")
-                return dict(super().replay(project,store,output,key),light_backend="gpu")
+                # The isolated header probe already ran in inspect(). The
+                # host still verifies and decodes both inputs independently.
+                from ..image_probe import reuse_pair_headers
+                with reuse_pair_headers(selected,a,b):
+                    if operation=="fit" and op!="replay":
+                        return dict(super().fit_new_pair(project,store,output,key)["result"],light_backend="gpu")
+                    return dict(super().replay(project,store,output,key),light_backend="gpu")
 
     def _shared_available(self,backend):
         # CPU and GPU each retain their own native release proofs. Cross-path

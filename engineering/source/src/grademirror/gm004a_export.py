@@ -627,12 +627,38 @@ def _check_metadata_receipt(receipt,request):
         _fail('EXPORT_METADATA_PROOF_INVALID','Metadata, stream or helper proof differs')
 
 
+def _compact_staging_name(key, operation_id, *, deep=False):
+    # The request and this attempt's random UUID both bind the staging name.
+    from base64 import b32encode
+    raw = hashlib.sha256(key.encode("utf-8") + b"\0" + uuid.UUID(operation_id).bytes).digest()
+    token = b32encode(raw[:16]).decode("ascii").lower().rstrip("=")
+    # Writers receive the format explicitly. Leave room for folders up to
+    # 240 UTF-16 units, with 80 random-derived bits and exclusive creation.
+    return ".g" + (token[:16] if deep else token + ".partial")
+
+
+def _legacy_overflow(path):
+    return os.name == "nt" and len(str(path).encode("utf-16-le", "surrogatepass")) >= 260 * 2
+
+
+def matches_staging_name(name, key, operation_id):
+    legacy = r"\.gm004a-" + _sha256_bytes(key.encode("utf-8"))[:12] + r"-[0-9a-f]{32}\.partial"
+    if re.fullmatch(legacy, name):
+        return True
+    if not isinstance(operation_id, str):
+        return False
+    try:
+        return name == _compact_staging_name(key, operation_id, deep=not name.endswith(".partial"))
+    except ValueError:
+        return False
+
+
 def publish_export(session_dir: os.PathLike[str] | str,
                    destination: os.PathLike[str] | str,
                    request: Mapping[str, Any],
                    writer: Writer,
                    validator: Validator,
-                   publication_guard=None, metadata_check=None, metadata_progress=None) -> dict[str, Any]:
+                   publication_guard=None, metadata_check=None, metadata_progress=None, *, parallel_tiff=False, begin_tiff=None) -> dict[str, Any]:
     """Encode, validate, and atomically publish one bounded export.
 
     ``request`` must explicitly carry request_key, alpha, format, bit_depth,
@@ -649,6 +675,11 @@ def publish_export(session_dir: os.PathLike[str] | str,
     """
     normalized = _normalize_request(request)
     target = _canonical_destination(destination)
+    overlap = (parallel_tiff and normalized["format"] == "tiff" and
+               _schema(normalized) in (EXIF_SCHEMA_VERSION, THUMBNAIL_SCHEMA_VERSION))
+    if overlap:
+        from concurrent.futures import ThreadPoolExecutor
+        from contextvars import copy_context
     session = Path(session_dir).resolve()
     session.mkdir(parents=True, exist_ok=True)
     key = normalized["request_key"]
@@ -663,10 +694,19 @@ def publish_export(session_dir: os.PathLike[str] | str,
                 return result
             return result
 
-        _source_hash(normalized)
+        if not overlap:
+            _source_hash(normalized)
         if _schema(normalized) in (EXIF_SCHEMA_VERSION,THUMBNAIL_SCHEMA_VERSION):
             from .export_metadata import policy_request
-            actual_policy=policy_request(normalized['source_path'],normalized['source_sha256'],policy=normalized['metadata_policy_id'])
+            args=(normalized['source_path'],normalized['source_sha256'])
+            if overlap:
+                with ThreadPoolExecutor(max_workers=1) as pool:
+                    policy = pool.submit(copy_context().run, policy_request, *args,
+                                         policy=normalized['metadata_policy_id'])
+                    _source_hash(normalized)
+                    actual_policy = policy.result()
+            else:
+                actual_policy=policy_request(*args,policy=normalized['metadata_policy_id'])
             if any(normalized.get(k)!=v for k,v in actual_policy.items()):
                 _fail('EXPORT_METADATA_POLICY_CHANGED','Source metadata or component changed')
         if os.path.lexists(target):
@@ -674,6 +714,10 @@ def publish_export(session_dir: os.PathLike[str] | str,
 
         operation_id = str(uuid.uuid4())
         temp_path = target.parent / f".gm004a-{_sha256_bytes(key.encode('utf-8'))[:12]}-{uuid.uuid4().hex}.partial"
+        if _legacy_overflow(temp_path):
+            temp_path = target.parent / _compact_staging_name(key, operation_id)
+            if _legacy_overflow(temp_path):
+                temp_path = target.parent / _compact_staging_name(key, operation_id, deep=True)
         intent = {
             "schema_version": _schema(request),
             "request_key": key,
@@ -686,15 +730,39 @@ def publish_export(session_dir: os.PathLike[str] | str,
         _atomic_json(intent_path, intent, exclusive=True)
 
         metadata_receipt = None
+        readback = None
         try:
             if os.path.lexists(temp_path):
                 _fail("EXPORT_TEMP_EXISTS", "reserved temporary path already exists")
-            writer(temp_path, normalized)
+            if not overlap:
+                writer(temp_path, normalized)
             if _schema(normalized) in (EXIF_SCHEMA_VERSION,THUMBNAIL_SCHEMA_VERSION):
-                from .export_metadata import apply
+                from .export_metadata import apply, _source_for_apply
                 keys=("metadata_policy_id","normalization_rule","source_exif_state","source_exif_sha256","source_exif_semantic_sha256","metadata_component_sha256")
                 if _schema(normalized)==THUMBNAIL_SCHEMA_VERSION:keys+=('thumbnail_policy_id',)
-                metadata_receipt=apply(normalized["source_path"],temp_path,{k:normalized[k] for k in keys},normalized["width"],normalized["height"],metadata_check,metadata_progress)
+                expected={k:normalized[k] for k in keys}
+                pending=None
+                if overlap:
+                    # The thread only inspects the source. No target access
+                    # or metadata write before the encoder joins.
+                    with ThreadPoolExecutor(max_workers=1) as pool:
+                        pending=pool.submit(copy_context().run, _source_for_apply, normalized["source_path"], expected)
+                        writer(temp_path, normalized)
+                arguments = (normalized["source_path"], temp_path, expected, normalized["width"],
+                             normalized["height"], metadata_check, metadata_progress)
+                if overlap and begin_tiff is not None:
+                    # Start exactly one pixel decode after all writes. Join it
+                    # before leaving this block, including on cancellation.
+                    with ThreadPoolExecutor(max_workers=1) as readers:
+                        def ready():
+                            nonlocal readback
+                            reject_reparse(temp_path)
+                            if not temp_path.is_file() or readback is not None:
+                                _fail("EXPORT_FILE_INVALID", "Invalid temporary TIFF")
+                            readback = begin_tiff(readers, temp_path, normalized)
+                        metadata_receipt = apply(*arguments, pending=pending, ready=ready)
+                else:
+                    metadata_receipt = apply(*arguments, pending=pending)
         except ExportError:
             raise
         except InterruptedError:
@@ -724,6 +792,10 @@ def publish_export(session_dir: os.PathLike[str] | str,
                 actual_metadata = _check_validation(validator(temp_path, normalized), normalized, metadata_receipt)
                 output_hash = _sha256_file(temp_path)
                 file_stat = temp_path.stat()
+                if readback is not None:
+                    proof = readback.result()
+                    if proof["sha256"] != output_hash or proof["bytes"] != file_stat.st_size:
+                        _fail("EXPORT_FILE_CHANGED", "TIFF changed after pixel verification")
             if file_stat.st_size <= 0:
                 _fail("EXPORT_FILE_INVALID", "encoded output is empty")
             if file_stat.st_dev != target.parent.stat().st_dev:

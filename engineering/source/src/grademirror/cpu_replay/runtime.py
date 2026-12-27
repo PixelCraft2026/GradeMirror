@@ -55,22 +55,18 @@ def enter(role, work, *, entry_only=False, metadata_cleanup=False):
         need(work.resolve().is_relative_to(Path(context['output_root'])) or
              work.resolve().is_relative_to(Path(context['evidence_root'])), 'INSTANCE_WORK_SCOPE')
     work.mkdir(parents=True, exist_ok=True)
-    old = ('/tests/workspaces/g49/', '/tests/workspaces/g50/', '/tests/workspaces/g51/',
-           '/docs/evidence/gm-049/', '/docs/evidence/gm-050/', '/docs/evidence/gm-051/')
+    # Never load development records, even in the legacy worker.
+    old = {('tests', 'workspaces'), ('docs', 'evidence')}
     roots = [Path((context or authority())[key]).resolve() for key in ('output_root', 'evidence_root')]
     if context:
         # The index validates this separate instance pool; never use old W/E.
         roots.append(Path(context['pool_root']).resolve())
-        old += ('/tests/workspaces/g52/', '/docs/evidence/gm-052/')
-        old += ('/tests/workspaces/g52r1/', '/docs/evidence/gm-052-r1/')
     inputs = []
     if context and context.get('schema') in ('cpu-first-fit-execution-v1','cpu-refine-execution-v1'):
         inputs = [Path(context[k]['path']).resolve() for k in ('source', 'reference') if context[k]]
-    research = (ROOT.parent / 'color-matching-research').resolve()
     environment_roots = [Path(authority()['interpreters'][key]['path']).resolve().parents[1] for key in ('numeric', 'io')]
     if context and context.get('schema')=='cpu-refine-execution-v1':
         environment_roots.append(Path(context['interpreters']['solver']['path']).resolve().parents[1])
-        old += ('/tests/workspaces/g53/','/docs/evidence/gm-053/')
     def audit(event, args):
         if metadata_cleanup and event=='import' and args and args[0].split('.')[0] in ('torch','numpy','PIL','cv2','pynvml','pycuda'):
             raise ImportError('CPU_METADATA_CLEANUP_SCIENCE_IMPORT_FORBIDDEN')
@@ -83,19 +79,18 @@ def enter(role, work, *, entry_only=False, metadata_cleanup=False):
             mode = args[1] if len(args) > 1 else None
             flags = args[2] if len(args) > 2 else 0
             write = (isinstance(mode, str) and any(c in mode for c in 'wax+')) or bool(flags & (os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC | os.O_APPEND))
-            if any(piece in text for piece in old):
+            if any(pair in old for pair in zip(text.split('/'), text.split('/')[1:])):
                 _denied.append(text)
                 raise PermissionError('OLD_DATA_READ_FORBIDDEN:' + text)
             if not write:
                 resolved = p.resolve()
-                forbidden_research = resolved.is_relative_to(research) and not any(resolved.is_relative_to(env) for env in environment_roots)
+                forbidden_research = any(part.casefold().endswith('-research') for part in resolved.parts) and not any(resolved.is_relative_to(env) for env in environment_roots)
                 forbidden_reference = resolved.is_relative_to(ROOT / 'projects') and resolved not in inputs
-                forbidden_issuance = '/docs/evidence/gm-052/20261030-plan-v1/' in text
-                if forbidden_research or forbidden_reference or forbidden_issuance:
+                if forbidden_research or forbidden_reference:
                     _denied.append(text)
                     raise PermissionError('NON_RUNTIME_DATA_READ_FORBIDDEN:'+text)
                 if context and context.get('schema')=='cpu-refine-execution-v1' and context['phase']=='render':
-                    task_workspace=ROOT/'tests/workspaces/g54/20261030-v1'
+                    task_workspace = ROOT / 'tests'
                     bundle_root=Path(context['bundle']['directory']).resolve()
                     if resolved.is_relative_to(task_workspace) and not (
                         resolved.is_relative_to(Path(context['output_root'])) or
@@ -104,7 +99,7 @@ def enter(role, work, *, entry_only=False, metadata_cleanup=False):
                         _denied.append(text)
                         raise PermissionError('COLD_PRODUCER_DATA_READ_FORBIDDEN:'+text)
                 if context and context.get('schema') == 'cpu-first-fit-execution-v1' and context['phase'] == 'render':
-                    task_workspace = ROOT / 'tests/workspaces/g53/20261030-v1'
+                    task_workspace = ROOT / 'tests'
                     bundle_root = Path(context['bundle']['directory']).resolve()
                     if resolved.is_relative_to(task_workspace) and not (
                         resolved.is_relative_to(Path(context['output_root'])) or resolved.is_relative_to(Path(context['pool_root'])) or
@@ -531,12 +526,7 @@ def approve_plan(plan,*,context=None):
     while not Path(str(plan)+'.ack').is_file():
         need(time.monotonic() < until, 'PRE_CREATE_PLAN_ACK')
         time.sleep(.01)
-    if plan.resolve().is_relative_to(ROOT/'docs/evidence/gm-063/20261104-v1/runs'):
-        from ..adaptive_execution.first_ack import approve
-        return approve(plan,until,scope=ROOT/'docs/evidence/gm-063/20261104-v1')
-    if plan.resolve().is_relative_to(ROOT/'docs/evidence/gm-057/20261101-v1/runs'):
-        from ..adaptive_execution.first_ack import approve
-        return approve(plan,until)
+    need(not plan.resolve().is_relative_to(ROOT / "docs"), "PRE_CREATE_PLAN_ACK_FIELDS")
     saved = strict_load(Path(str(plan)+'.ack'))
     verify(saved['plan'])
     need(saved.get('before_CreateProcess') is True, 'PRE_CREATE_PLAN_ACK_FIELDS')

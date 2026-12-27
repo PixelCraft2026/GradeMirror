@@ -11,8 +11,8 @@ from ..store import locked
 from .. import winproc as win
 from .contract import ROOT, need, verify, binding, executor_closure
 
-E = ROOT / 'docs/evidence/gm-052-r1/20261030-v1'
-W = ROOT / 'tests/workspaces/g52r1/20261030-v1'
+E = None
+W = None
 CONTEXT_FIELDS = {'schema', 'TEST_ONLY', 'id', 'mode', 'executor_build', 'output_root',
                   'evidence_root', 'pool_root', 'frame_shape', 'lease_seconds',
                   'request_seconds', 'prepared_clock_shift', 'fault_point',
@@ -20,28 +20,7 @@ CONTEXT_FIELDS = {'schema', 'TEST_ONLY', 'id', 'mode', 'executor_build', 'output
 
 
 def test_context(item, *, allow_stale=False):
-    """A frozen file and index, not an environment switch or client payload."""
-    verify(item)
-    path = Path(item['path']).resolve()
-    need(path.parent == E / 'contexts', 'TEST_CONTEXT_POINTER')
-    index = strict_load(E / 'contexts/index.json')
-    c = strict_load(path)
-    need(set(c) == CONTEXT_FIELDS and c['schema'] == 'gm052-r1-instance-v1'
-         and c['TEST_ONLY'] is True and index.get(c['id']) == item, 'TEST_CONTEXT_FIELDS')
-    need(c['mode'] in ('fast', 'fine') and c['frame_shape'] == [33, 47, 3], 'TEST_FRAME_SCOPE')
-    need(Path(c['output_root']).resolve() == W / c['id'] and
-         Path(c['evidence_root']).resolve() == E and
-         Path(c['pool_root']).resolve().is_relative_to(W), 'TEST_CONTEXT_SCOPE')
-    need(type(c['lease_seconds']) in (int, float) and 0 < c['lease_seconds'] <= 120
-         and 0 < c['request_seconds'] <= 120 and c['prepared_clock_shift'] in (0, 7000)
-         and c['force_grace_seconds'] in (1, 30), 'TEST_CLOCK_SCOPE')
-    need(c['fault_action'] in ('raise', 'exit') and c['fault_point'] in
-         ('', 'before_startup', 'after_claim', 'after_claim_diagnostic', 'after_mkdir', 'after_spec', 'before_owner', 'owner_after_ready',
-          'owner_created', 'prepared', 'before_commit', 'after_commit',
-          'before_success', 'release_pending', 'cleanup_once'), 'TEST_FAULT_SCOPE')
-    need(c['pause_at'] in ('', 'before_ready', 'before_compute', 'prepared'), 'TEST_PAUSE_SCOPE')
-    need(allow_stale or c['executor_build'] == executor_closure()['sha256'], 'TEST_CONTEXT_BUILD')
-    return c
+    need(False, 'TEST_CONTEXT_POINTER')
 
 
 def context(spec, *, cleanup=False):

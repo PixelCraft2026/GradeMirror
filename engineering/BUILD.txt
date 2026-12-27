@@ -1,4 +1,4 @@
-GradeMirror 0.1.1
+GradeMirror 0.1.2
 Unpack this entire source kit into a clean writable folder. Do not run out of a previous build directory.
 
 Use the bundled source-fetch.py separately with dependency-lock.json, exiftool-lock.json, and
@@ -9,7 +9,7 @@ Use the extracted python/python.exe to execute:
   python.exe -I -S -B build-portable.py <offline-cache> <Windows-dir>
 Keep Windows and the declared toolchain on PATH. Clear PYTHONPATH and PYTHONHOME and give TEMP,
 TMP and PYINSTALLER_CONFIG_DIR dedicated writable paths outside an existing installation.
-The entry builds both onedir editions. It binds exact numeric and I/O inventories and fails on
+The entry builds the CPU and GPU Compatibility editions. It binds exact numeric and I/O inventories and fails on
 input drift. The source kit carries all product source, runtime data, locks and build controls.
 The product build does not depend on previous product trees, developer workspace paths,
 historical fixture material or saved user projects. Third-party source and notices are a

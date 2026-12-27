@@ -28,6 +28,28 @@ def record_gpu_desktop(directory, role, plan_id=None):
         pass
 
 
+def prime_gpu_platform():
+    """Resolve CPython's Windows uname before Torch queries the OS and CPU.
+
+    Keep WMI and native machine detection. Replace only the optional shell
+    fallback during this call. A short-lived cmd /c ver can exit between Job
+    enumeration and identity sampling. Never mask a missing Job member.
+    """
+    import platform
+    observed = sys.getwindowsversion()
+    native = ".".join(map(str, observed[:3]))
+    original = platform._syscmd_ver
+
+    def without_shell(system="", release="", version="", supported_platforms=None):
+        return system or "Microsoft Windows", release, native
+
+    try:
+        platform._syscmd_ver = without_shell
+        platform.uname()
+    finally:
+        platform._syscmd_ver = original
+
+
 def preload_solver():
     """Resolve SciPy using Windows version data without a child CMD probe."""
     import platform
@@ -66,7 +88,7 @@ def worker(role,pointer,args):
     else:
         profile=value["numeric_profile"] if category=="numeric" else category
         row=value["environment"][profile]
-        if profile == "cu124" and portable.enabled():
+        if profile == rt.gpu_bundle.ROLE and portable.enabled():
             record_gpu_desktop(Path(os.environ.get("TEMP","")), role, value.get("plan_id"))
         def r0_stage(stage, module=None):
             if role=="cpu_r0":
@@ -74,34 +96,67 @@ def worker(role,pointer,args):
                 from grademirror.winproc import current_identity
                 atomic_json(work.parent/"r0-role-stage.json",dict(stage=stage,module=module,
                     identity=current_identity(),monotonic=time.monotonic()))
+        from time import perf_counter
+        start = perf_counter()
+        timings = {}
         r0_stage("inventory_before")
-        exe=rt.verify_role(row,profile,full=True)
+        overlap = (role == "gpu" and value["quality"] == "fast" and value["operation"] == "fit"
+                   and portable.enabled() and not value.get("validation_evidence"))
+        exe=rt.verify_role(row,profile,full=True, fast_inventory=overlap,
+                           timings=timings if overlap else None)
+        timings["inventory"] = perf_counter() - start
         r0_stage("inventory_verified")
         need(Path(sys.executable).resolve()==exe,"LIGHT_WORKER_EXE_CHANGED")
+        if overlap:
+            prime_gpu_platform()
         rt.attach_external(exe)
         from importlib import import_module
         names=("numpy","scipy") if category=="solver" else ("numpy","torch","cv2","PIL")
         allowed_files={r["path"]:r for r in row["files"]}
-        for name in names:
-            r0_stage("import_before",name)
-            mod=import_module(name)
-            r0_stage("import_returned",name)
-            need(str(Path(mod.__file__).resolve()) in allowed_files,"LIGHT_EXTERNAL_ORIGIN",name)
-        if category == "solver":
-            preload_solver()
-        try:
-            check_loaded(allowed_external=allowed_files)
-        except GMError as exc:
-            if exc.code == "LIGHT_DLL_TRUST_UNKNOWN":
-                # Bind the failure to this exact worker and plan, before the
-                # science script or any preflight can run.
-                from grademirror.winproc import current_identity
-                who = current_identity() or {}
-                exc.startup_refusal = dict(stage="numeric_startup", role=role,
-                    plan_id=value.get("plan_id"), pid=who.get("pid"),
-                    creation_time=who.get("creation_time"))
-            raise
+        from grademirror.light.system import import_rechecks
+        with import_rechecks(row, overlap) as verify_import, rt.verified_imports(profile, allowed_files, overlap):
+            for name in names:
+                r0_stage("import_before",name)
+                started = perf_counter()
+                mod=import_module(name)
+                timings[name] = perf_counter() - started
+                r0_stage("import_returned",name)
+                need(str(Path(mod.__file__).resolve()) in allowed_files,"LIGHT_EXTERNAL_ORIGIN",name)
+            started = perf_counter()
+            if profile == rt.gpu_bundle.ROLE:
+                rt.gpu_bundle.verify_worker(import_module("torch"), value["device"],
+                                            os.environ.get("CUDA_VISIBLE_DEVICES") != "-1")
+            if category == "solver":
+                preload_solver()
+            timings["device"] = perf_counter() - started
+            started = perf_counter()
+            try:
+                check_loaded(allowed_external=allowed_files, import_recheck=verify_import)
+            except GMError as exc:
+                if exc.code == "LIGHT_DLL_TRUST_UNKNOWN":
+                    # Bind the failure to this exact worker and plan, before the
+                    # science script or any preflight can run.
+                    from grademirror.winproc import current_identity
+                    who = current_identity() or {}
+                    exc.startup_refusal = dict(stage="numeric_startup", role=role,
+                        plan_id=value.get("plan_id"), pid=who.get("pid"),
+                        creation_time=who.get("creation_time"))
+                raise
+            timings["modules"] = perf_counter() - started
+        if role == "gpu":
+            from grademirror.light.eta import save_phase_sidecar
+            save_phase_sidecar(work / "light-numeric-startup.json", timings)
         r0_stage("dll_trust_verified")
+        if role == "gpu" and value["quality"] == "fast" and value["operation"] == "fit":
+            # The controller publishes this spec atomically after binding
+            # both owner and host. Normal setup already has the file.
+            import time
+            deadline = time.monotonic() + 120
+            while not (work / "compute-spec.json").is_file():
+                need(not (work / "cancel.signal").exists(), "CANCELLED", exit_code=8)
+                need(time.monotonic() < deadline, "SESSION_START_FAILED", exit_code=9)
+                time.sleep(.02)
+            need((work / "session-spec.json").is_file(), "SESSION_INPUT_BINDINGS_REQUIRED")
     executable=packaged(ROOT/"tools"/script)
     from grademirror.light.gm085_barrier import preflight
     if preflight(role,value,args,executable):
@@ -109,7 +164,12 @@ def worker(role,pointer,args):
     sys.argv=[str(executable),*args]
     from grademirror.light.worker_qualification import worker as qualification_worker
     with rt.scope(value), qualification_worker(role,value,args):
-        portable.run_worker(executable)
+        if role == "headers" and len(args) == 2 and portable.enabled():
+            from grademirror.light.system import manifest
+            with rt.verified_imports("io", None, manifest()["edition"] == "gpu"):
+                portable.run_worker(executable)
+        else:
+            portable.run_worker(executable)
     return 0
 
 def main():
@@ -127,7 +187,7 @@ def main():
             reject_reparse(directory)
         result=directory/"result.json"
         try:
-            if portable.enabled() and profile == "cu124":
+            if portable.enabled() and profile == rt.gpu_bundle.ROLE:
                 record_gpu_desktop(directory, "probe")
             if portable.enabled() and profile in ("control", "io"):
                 if profile == "io":

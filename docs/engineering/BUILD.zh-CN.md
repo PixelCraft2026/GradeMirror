@@ -1,4 +1,4 @@
-# GradeMirror 0.1.1 工程构建说明
+# GradeMirror 0.1.2 工程构建说明
 
 简体中文 · [English original](../../engineering/BUILD.txt)
 
@@ -17,3 +17,5 @@ python.exe -I -S -B build-portable.py <offline-cache> <Windows-dir>
 入口会构建 CPU 和 GPU 两个 onedir 版，校验精确的数值及 I/O 清单，输入与锁定值不符时停止。源码包包含全部产品源码、运行时数据、锁文件和构建控制文件。
 
 构建无需此前的产品目录、开发者工作区路径、历史测试素材或已保存的用户工程。第三方源码及通知另见随附的材料索引。
+
+标准版构建步骤及源码生成方式见[双版本构建指南](../BUILD.md)。

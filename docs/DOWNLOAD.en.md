@@ -1,36 +1,30 @@
-# Download and run the portable edition
+# Choose your Windows x64 edition
 
-English · [简体中文](DOWNLOAD.md)
+[简体中文](DOWNLOAD.md) · [Release notes](RELEASE-v0.1.2.en.md) · [Known issues](KNOWN-ISSUES.en.md)
 
-[English README](../README.md) · [GitHub Release](https://github.com/PixelCraft2026/GradeMirror/releases/tag/v0.1.1)
+Before downloading, read and accept the [Microsoft runtime terms](MSVC-RECIPIENT-TERMS.en.md) for all editions. Both parts of either GPU edition also require acceptance of the [NVIDIA terms](NVIDIA-RECIPIENT-TERMS.en.md). These terms apply to the respective components. Keep the notices with the application. [Component notices](THIRD-PARTY.en.md)
 
-This release supports Windows x64. Choose either the CPU edition or the GPU edition and extract it to its own directory.
+| Edition | When to use it | Download / extracted (GiB) |
+| --- | --- | ---: |
+| Standard | RTX 50 or compatible RTX 20/30/40 and GTX 16 with driver 580.00 or newer | 2.18 / 3.72 |
+| Compatibility | GTX 10, older supported drivers from 551.61, or older CUDA 12.4 projects on compatible hardware | 2.67 / 4.64 |
+| CPU | CPU-only operation, including machines without a compatible NVIDIA driver | 0.35 / 0.98 |
 
-## CPU edition · One ZIP
+RTX 50 and GTX 10 still need physical testing. Check Help for device detection and the actual route on your computer. GPU and Hybrid need sufficient free VRAM, RAM and Windows commit headroom. Free up resources or explicitly choose CPU for a new match. Keep existing projects with their original application when needed.
 
-1. Read the [Microsoft component terms](MSVC-RECIPIENT-TERMS.en.md).
-2. Download the [CPU ZIP](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Windows-CPU.zip).
-3. Right-click the ZIP and choose **Extract All**. Open the extracted `GradeMirror-CPU` folder and double-click `GradeMirror.exe`. Run the app from the extracted folder.
+[Release page](https://github.com/PixelCraft2026/GradeMirror/releases/tag/v0.1.2) · [SHA256SUMS.txt](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.2/SHA256SUMS.txt) · [Source and third-party materials](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.2/GradeMirror-0.1.2-Source-and-ThirdParty.zip)
 
-## NVIDIA GPU edition · Two ZIPs
+- **Standard**　[GradeMirror-0.1.2-Windows-Standard-1.zip](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.2/GradeMirror-0.1.2-Windows-Standard-1.zip) + [GradeMirror-0.1.2-Windows-Standard-2.zip](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.2/GradeMirror-0.1.2-Windows-Standard-2.zip)
+- **Compatibility**　[GradeMirror-0.1.2-Windows-Compatibility-1.zip](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.2/GradeMirror-0.1.2-Windows-Compatibility-1.zip) + [GradeMirror-0.1.2-Windows-Compatibility-2.zip](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.2/GradeMirror-0.1.2-Windows-Compatibility-2.zip)
+- **CPU**　[GradeMirror-0.1.2-Windows-CPU.zip](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.2/GradeMirror-0.1.2-Windows-CPU.zip)
 
-1. Read the [Microsoft component terms](MSVC-RECIPIENT-TERMS.en.md) and [NVIDIA component terms](NVIDIA-RECIPIENT-TERMS.en.md).
-2. Download both [GPU part 1](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Windows-GPU-1.zip) and [GPU part 2](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Windows-GPU-2.zip). The first archive needs the second.
-3. Choose **Extract All** for each archive. Replace the destination Windows suggests based on the ZIP name and enter the **same destination** both times. The contents of both archives should go into one `GradeMirror-GPU` folder under that destination.
-4. After both extractions finish, open the shared `GradeMirror-GPU` folder and double-click `GradeMirror.exe`.
+## Extract and start
 
-Both downloads are ordinary ZIP archives. Windows can extract them without a merge script. Python, CUDA Toolkit, and Visual Studio require no separate installation. The GPU edition requires a supported NVIDIA GPU and a compatible driver.
+1. Obtain one set, verify SHA-256, and use a new short directory. Keep earlier installations intact. Never overlay editions.
+2. CPU uses one ZIP. For a GPU build extract both ordinary ZIPs separately into the **same parent folder**. Each part contributes different files. Make sure both archives have the same edition and version. Correct the default folder suggested by Windows.
+3. Run `GradeMirror.exe` inside `GradeMirror-Standard`, `GradeMirror-Compatibility` or `GradeMirror-CPU`. Matching can run offline. Python and the CUDA Toolkit are bundled or unnecessary. Run `.\GradeMirror-CLI.exe doctor --json` from PowerShell in the extracted folder to check version and channel. A successful check alone does not establish GPU execution.
+4. Work files use `%LOCALAPPDATA%\GradeMirror\012` with separate CPU, cu124 and cu130 folders. Duplicate old projects before opening. Preserve originals and reference files. Reopen CUDA 12.4 projects on compatible hardware with Compatibility or the original application. If a recipe is rejected, a separate new fit creates a new result.
 
-## If GradeMirror does not start
+## Before exporting
 
-Check that extraction completed. For the GPU edition, confirm that both archives were extracted into the same location. Keep `_internal`, the runtime libraries, and the other bundled files beside the EXE. If you move the app, move the whole folder.
-
-To collect diagnostic output, open a terminal in the application directory and run this command.
-
-```powershell
-.\GradeMirror-CLI.exe doctor --json
-```
-
-When reporting an issue, include the version, edition, Windows build, and diagnostics. Remove personal paths and private information before sharing the output. Keep the bundled DLLs and avoid supplying replacements from unknown sources.
-
-The application folder includes a getting-started guide and license materials. See the [release notes](RELEASE-v0.1.1.md) for the SHA-256 hashes of all four downloads. Developers and redistributors can obtain corresponding source through the [source and third-party materials guide](THIRD-PARTY.en.md).
+Keep at least 4 GiB free after allowing for the image and metadata passes. For large TIFFs, start with at least 6 GiB free. Read `开始使用.md` in the extracted directory first. To report GPU compatibility, run the included `Check-GPU.ps1` locally and inspect `receipt.json` before sharing it. Keep photos and working folders private.

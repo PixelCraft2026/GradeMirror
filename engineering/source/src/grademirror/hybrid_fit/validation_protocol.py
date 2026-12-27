@@ -1,7 +1,6 @@
 """Shared engineering workflow, bridge evidence and capacity contracts.
 Pure metadata; never selects a producer, runtime callback or numerical backend.
 """
-import hashlib,re
 from pathlib import Path
 from ..common import GMError,strict_load
 FLOWS={'fit':('R0','H-T','b','P3','CPU'),'replay':('R0','CPU')}
@@ -44,13 +43,13 @@ def bridge_evidence(stage,actual,expected,receipt):
 def jpeg_category(file,intent,expected):
     p=Path(file)
     if p.suffix.lower()in('.jpg','.jpeg'):return 'JPG'
-    if p.suffix.lower()!='.partial'or not isinstance(intent,dict):return 'ordinary'
+    if not isinstance(intent,dict):return 'ordinary'
     req=intent.get('request',{});key=expected['request_key']
     if intent.get('request_key')!=key or req.get('request_key')!=key:return 'ordinary'
     target=Path(expected['destination']).resolve()
     if p.resolve().parent!=target.parent or Path(intent.get('destination','')).resolve()!=target or Path(intent.get('temporary_path','')).resolve()!=p.resolve():return 'ordinary'
-    prefix=hashlib.sha256(key.encode()).hexdigest()[:12]
-    if re.fullmatch(r'\.gm004a-'+prefix+r'-[0-9a-f]{32}\.partial',p.name)is None:return 'ordinary'
+    from ..gm004a_export import matches_staging_name
+    if not matches_staging_name(p.name,key,intent.get('operation_id')):return 'ordinary'
     for k in ('format','bit_depth','width','height','execution_contract_sha256','execution_manifest_sha256'):
         if type(req.get(k))is not type(expected[k])or req[k]!=expected[k]:return 'ordinary'
     return 'JPG'if req['format']=='jpeg'and req['bit_depth']==8 else'ordinary'

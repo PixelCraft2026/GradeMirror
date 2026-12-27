@@ -1,4 +1,4 @@
-# License scope for GradeMirror 0.1.1
+# License scope for GradeMirror 0.1.2
 
 English · [简体中文原文](../../engineering/runtime-data/licenses/LICENSE-SCOPE.md)
 

@@ -57,7 +57,6 @@ class Guard:
                 need(any(p.is_relative_to(r) for r in self.roots),'APPLICATION_WRITE_SCOPE',str(p));self.writes.add(str(p))
             else:
                 allowed=p in self.exact or any(p.is_relative_to(r) for r in self.roots+self.inputs+self.read_roots+[ROOT/'src',ROOT/'tools'])
-                allowed=allowed or p.is_relative_to(ROOT/'docs/evidence/gm-055/20261031-plan-v1')
                 if not allowed:self.denied.append(str(p));raise PermissionError('APPLICATION_READ_SCOPE:'+str(p))
                 self.reads.add(str(p))
         if event in ('os.system','os.spawn','os.posix_spawn'):raise RuntimeError('APPLICATION_UNDECLARED_PROCESS')

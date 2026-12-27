@@ -63,7 +63,42 @@ def zip_member(z, name, data):
     z.writestr(entry, data, compresslevel=6)
 
 
-def code_archive(dest):
+def precompile_imports(source, destination, kind):
+    """Compile selected numeric and I/O modules from verified offline wheels.
+
+    No vendor module is imported by the builder. The loose files and original
+    runtime inventory remain mandatory. Only the GPU directory gets this file.
+    """
+    import importlib.util
+    spec = json.loads((S.parent / (kind + "-imports.json")).read_bytes())
+    role = spec["role"]
+    allowed = ("torch", "numpy") if kind == "gpu" else ("numpy", "PIL", "tifffile", "imagecodecs")
+    if role not in (("cu124", "cu128") if kind == "gpu" else ("io",)):
+        raise ValueError("Bad GPU bytecode role")
+    site = source / "runtime" / role / "Lib/site-packages"
+    compiled = {}
+    for name, record in sorted(spec["modules"].items()):
+        parts = name.split(".")
+        rel = record["path"]
+        stem = "/".join(parts)
+        if (parts[0] not in allowed or not all(k.isidentifier() for k in parts)
+                or rel not in (stem + ".py", stem + "/__init__.py")):
+            raise ValueError("Unexpected GPU module " + name)
+        data = plain(site / rel).read_bytes()
+        if hashlib.sha256(data).hexdigest() != record["sha256"]:
+            raise ValueError("GPU import source changed " + name)
+        code = compile(data, rel, "exec", dont_inherit=True, optimize=0)
+        compiled[name] = (rel, record["sha256"], code)
+    output = destination / ("runtime/grademirror-" + kind + "-imports.bin")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with output.open("xb") as stream:
+        marshal.dump(compiled, stream)
+    return dict(role=role, modules=len(compiled), magic=importlib.util.MAGIC_NUMBER.hex(),
+                sources=digest(spec), **ident(output))
+
+
+
+def code_archive(dest, *, gpu_sources=None, gpu_output=None):
     inventory = {p.relative_to(S).as_posix(): ident(plain(p)) for p in sorted(S.rglob("*")) if p.is_file()}
     source_rows = [dict(path=rel, **row) for rel, row in sorted(inventory.items())]
     source_build = digest(source_rows)
@@ -95,21 +130,11 @@ def code_archive(dest):
             modules[mod] = row
             zip_member(z, member, pyc)
         index = dict(source_build=source_build, members=modules)
+        if gpu_sources is not None:
+            for kind in ("gpu", "io"):
+                index[kind + "_imports"] = precompile_imports(gpu_sources, gpu_output, kind)
         zip_member(z, "identity.json", canon(index))
     return dict(sha256=source_build, files=source_rows), index, ident(target)
-
-
-def install_staged(temp, target):
-    # Fresh native files can briefly have a scan handle with deny-delete sharing.
-    import time
-    for attempt in range(12):
-        try:
-            temp.rename(target)
-            return
-        except PermissionError as exc:
-            if exc.winerror not in (5, 32) or attempt == 11 or target.exists():
-                raise
-            time.sleep(min(.25 * (attempt+1), 2))
 
 
 def bootstrap(staging, build, archive, stdlib):
@@ -162,20 +187,22 @@ collection = COLLECT(gui, cli, remaining, a.datas, strip=False, upx=False, name=
     if ident(crt)!=approved:
         raise ValueError("Locked toolchain CRT does not match")
     target_file=target/"_internal/VCRUNTIME140.dll"
-    # Match the staged writes for the other pinned CPython runtime DLLs.
-    staged_file=target_file.with_suffix(".stage")
-    try:
-        with crt.open("rb") as source, staged_file.open("xb") as destination:
-            while block:=source.read(1024**2):
-                destination.write(block)
-        if ident(staged_file)!=approved:
-            raise ValueError("Locked toolchain CRT output differs")
-        install_staged(staged_file,target_file)
-        if ident(target_file)!=approved:
-            raise ValueError("Locked toolchain CRT rename differs")
-    finally:
-        if staged_file.is_file():
-            staged_file.unlink()
+    copy_verified(crt,target_file,approved)
     return target
 
 
+def copy_verified(source, target, approved):
+    # The toolchain can reside on another volume. Keep a private verified
+    # object, and publish only complete bytes into the new runtime tree.
+    pool = Path(__file__).resolve().parent / "roles" / "_tool-content"
+    pool.mkdir(exist_ok=True, parents=True)
+    entry = pool / approved["sha256"]
+    if not entry.exists():
+        with source.open("rb") as src, entry.open("xb") as dst:
+            while block := src.read(1024**2):
+                dst.write(block)
+    if ident(entry) != approved:
+        raise ValueError("Incorrect toolchain object")
+    os.link(entry, target)
+    if ident(target) != approved:
+        raise ValueError("Incorrect toolchain runtime member")

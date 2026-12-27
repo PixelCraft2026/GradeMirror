@@ -400,7 +400,7 @@ class OwnedJob:
 
         attributes = None
         from .light import portable
-        disable_extensions = portable.enabled() and Path(argv[0]) == portable.executable("cu124")
+        disable_extensions = portable.enabled() and Path(argv[0]) == portable.executable(portable.gpu_role())
         if atomic_job or disable_extensions:
             si, storage, attribute_values, delete = _extended_startup(
                 self.handle if atomic_job else None, disable_extensions)

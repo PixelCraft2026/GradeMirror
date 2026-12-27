@@ -5,7 +5,7 @@
 <p align="center"><strong>把生图模型的调色效果，镜像回原片。</strong></p>
 
 <p align="center">
-  <strong>v0.1.1</strong> · Windows x64 · 免费下载
+  <strong>v0.1.2</strong> · Windows x64 · 免费便携版
 </p>
 
 <p align="center">
@@ -13,6 +13,8 @@
 </p>
 
 <p align="center">
+  <a href="#v012-更新">新版变化</a> ·
+  <a href="#gpu-实测用时">实测用时</a> ·
   <a href="#下载与启动">下载与启动</a> ·
   <a href="#第一次仿色">快速上手</a> ·
   <a href="#快速与精细">快速与精细</a> ·
@@ -50,18 +52,55 @@ GradeMirror 是一款在 Windows 本地运行的参考仿色工具。导入原�
 
 **用豆包生成参考。** 豆包也可以按上述步骤生成同景调色稿。使用带豆包水印的参考稿时，水印对快速模式的整体仿色没有明显影响。精细模式会根据参考图补偿局部色差，水印会干扰所在区域的校正。需要使用精细模式时，建议选用无水印的同景稿。
 
+## v0.1.2 更新
+
+**约 2600 万像素的 16 位 TIFF，从启动计算到导出成片，两个 GPU 版的快速模式实测中位数都在 33 秒左右。** 这是 RTX 3070 Ti 上的开发测试。[查看测试条件与发布包用时](#gpu-实测用时)
+
+- **缩短等待。** 显存和内存允许时，GPU 计算进程与预览会话并行启动。训练循环减少重复操作，TIFF 导出减少重复读写。快速模式仍训练 1000 步，导出后仍读回校验。
+- **增加显卡选择。** 标准版采用 CUDA 13.0，加入 RTX 50 系列所需的计算内核。兼容版保留 CUDA 12.4，适用于 GTX 10 系列和需要回放旧 GPU 配方的用户。
+- **改善长路径导出。** 缩短临时文件名和内部记录路径，降低保存到多层文件夹时的失败概率。保留成片名称和防覆盖检查。Windows 路径限制仍然适用。
+- **改善启动与恢复。** 更新驱动组件的路径和签名检查，交接文件被短暂占用时自动重试。新旧版本可以分目录使用。
+
+[完整更新说明](docs/RELEASE-v0.1.2.md) · [已知限制](docs/KNOWN-ISSUES.md)
+
+## GPU 实测用时
+
+| 版本 | 模式 | 优化后开发测试 · 3 轮中位数 | 发布包复验 · 1 轮 |
+|---|---|---:|---:|
+| 标准版 | 快速 | **33.19 秒** | **34.16 秒** |
+| 兼容版 | 快速 | **33.41 秒** | **38.11 秒** |
+| 标准版 | 精细 | 79.74 秒 | 91.61 秒 |
+| 兼容版 | 精细 | 68.85 秒 | 87.14 秒 |
+
+在 Windows 10、RTX 3070 Ti 8 GB、驱动 621.47 上，用同一张 **4160 × 6240 的 16 位 RGB TIFF** 和 1024 × 1536 的 PNG 参考图测试。每轮从新工程开始，仿色强度 72%，按原尺寸导出 16 位 TIFF。
+
+计时从启动计算会话到导出完成，包含启动准备、拟合、渲染和写入，不含排队、建工程和单独的设备规划。快速与精细分别从头计算。两列来自不同批次，磁盘、缓存和后台负载都会影响耗时。发布包与开发版在相同运行库、相同模式下逐像素对照，这组图的四项输出均一致。
+
+<details>
+<summary>没有兼容显卡时，CPU 大约需要多久？</summary>
+
+早期开发版在 Core i5-12600K（4 线程）上处理一张 4000 × 6000 照片，快速一次约 9 分 36 秒，先快速再继续精细共约 24 分 05 秒。这次测试包含预览、JPEG 导出和读回。v0.1.2 暂无上表这组 TIFF 的 CPU 计时，两组数据不宜直接计算加速倍数。
+
+</details>
+
 ## 下载与启动
 
-[GradeMirror v0.1.1](https://github.com/PixelCraft2026/GradeMirror/releases/tag/v0.1.1) 正式版现已发布，支持 Windows x64。
+下载前，请阅读并同意所有版型适用的 [Microsoft 运行组件约定](docs/MSVC-RECIPIENT-TERMS.md)。下载任一 GPU 版的两个分包，还须阅读并同意 [NVIDIA 组件约定](docs/NVIDIA-RECIPIENT-TERMS.md)。上述约定仅适用于相应组件，请随程序保留原始通知。
 
-使用 **GeForce RTX 50 系列**显卡的用户，请下载 [CPU 便携版](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Windows-CPU.zip)。v0.1.1 暂不支持该系列显卡的 GPU 加速。
+| Windows x64 便携版 | 适用设备或用途 | 最低 NVIDIA 驱动 | 下载 |
+|---|---|---|---|
+| **GPU 标准版** · Standard | RTX 50、40、30、20 系列或 GTX 16 系列 | **580.00** | [第 1 包](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.2/GradeMirror-0.1.2-Windows-Standard-1.zip) + [第 2 包](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.2/GradeMirror-0.1.2-Windows-Standard-2.zip) |
+| **GPU 兼容版** · Compatibility | GTX 10 系列、较旧驱动或旧 CUDA 12.4 配方。RTX 50 系列请选标准版 | **551.61** | [第 1 包](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.2/GradeMirror-0.1.2-Windows-Compatibility-1.zip) + [第 2 包](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.2/GradeMirror-0.1.2-Windows-Compatibility-2.zip) |
+| **CPU 版** | 无兼容 NVIDIA 显卡，或希望只使用 CPU | 无需 | [完整包](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.2/GradeMirror-0.1.2-Windows-CPU.zip) |
 
-| 设备 | 下载 | 启动 |
-|---|---|---|
-| CPU | [CPU 便携版](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Windows-CPU.zip) | 全部解压，在 `GradeMirror-CPU` 内启动 `GradeMirror.exe`。 |
-| 兼容 NVIDIA 显卡 | [GPU 第 1 包](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Windows-GPU-1.zip) ＋ [GPU 第 2 包](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Windows-GPU-2.zip) | 两包分别全部解压到同一个上级目录，再从合成的 `GradeMirror-GPU` 文件夹启动。 |
+**只选一行。** GPU 版要下载同一行的两个 ZIP，分别解压到**同一个新的空上级目录**，打开合并后的文件夹，双击 `GradeMirror.exe`。不同版型和版本请分目录保存。CPU 版只需解压一个 ZIP。无需另装 Python 或 CUDA Toolkit。
 
-两版均随附运行环境，解压后即可启动。GPU 版还需要兼容的 NVIDIA 驱动。下载前请查看适用的组件约定。[下载指南](docs/DOWNLOAD.md) · [发布说明与 SHA-256](docs/RELEASE-v0.1.1.md) · [Microsoft 组件约定](docs/MSVC-RECIPIENT-TERMS.md) · [NVIDIA 组件约定](docs/NVIDIA-RECIPIENT-TERMS.md)
+驱动版本是最低准入条件，还需匹配显卡架构、显存和内存。RTX 50 与 GTX 10 仍待真机验证。旧工程请先复制，在兼容硬件上用兼容版或创建配方的原版程序回放。跨运行库重新拟合可能出现局部色差。
+
+[全部附件](https://github.com/PixelCraft2026/GradeMirror/releases/tag/v0.1.2) · [SHA-256 校验表](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.2/SHA256SUMS.txt) · [解压与升级指南](docs/DOWNLOAD.md) · [组件说明](docs/THIRD-PARTY.md)
+
+<details>
+<summary>回顾 v0.1.1 的变化</summary>
 
 ### v0.1.1 相比 v0.1.0 有哪些更新？
 
@@ -70,18 +109,7 @@ GradeMirror 是一款在 Windows 本地运行的参考仿色工具。导入原�
 - **配对与工程保存**　修复了参考图缩放时因一像素取整误差导致的比例误判，也缩短了工程保存时的临时文件名，减少路径过长引起的写入失败。
 - **界面与兼容性**　修复高缩放比例下仿色强度和 JPEG 质量数字显示不全的问题。改进 Windows 系统组件识别和 CPU 任务提交检查，加强 GPU 工作进程隔离。Nahimic 冲突仍待原机复测。
 
-### CPU 版和 GPU 版怎么选
-
-没有兼容 NVIDIA 显卡，或只是偶尔处理照片且可以接受较长的等待时间，选 CPU 版即可。经常处理高像素原片，或计划频繁使用精细模式，有兼容 NVIDIA 显卡时优先选 GPU 版。
-
-下面是开发阶段的单次同机对照。两条路线处理同一张 **2400 万像素**照片（4000 × 6000），CPU 为 **Core i5-12600K（4 线程）**，显卡为 **RTX 3070 Ti（8 GB）**。
-
-| 操作 | CPU | NVIDIA GPU |
-|---|---:|---:|
-| 首次快速仿色 | 约 9 分 36 秒 | 约 1 分 10 秒 |
-| 先快速，再继续精细（两步合计） | 约 24 分 05 秒 | 约 2 分 43 秒 |
-
-计时包含处理、预览、JPEG 导出和结果读回等环节。第二行是快速与精细两次调用的用时之和。这是该配置和图对的开发实测，实际用时会随图像尺寸、硬件和系统负载变化。
+</details>
 
 ## 第一次仿色
 
@@ -183,10 +211,10 @@ v0.1.1 工作台示意。这里用 1536 × 2304 的示例图对比原图和已�
 >
 > 以上是重点说明，完整条件以 [AGPL 许可原文](LICENSE)为准。如需 AGPL 以外的许可条件，可通过 Issue 联系项目所有者，商议其有权另行授权的部分。第三方组件和品牌素材分别适用其许可或使用条件；详见 [项目通知](docs/NOTICE.zh-CN.md) 和[第三方材料](docs/THIRD-PARTY.md)。
 
-应用源码位于 [`engineering/source/src/grademirror/`](engineering/source/src/grademirror/)。[构建说明](docs/BUILD.md) 列出锁定的依赖和打包入口。[完整源码与第三方材料 ZIP](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Source-and-ThirdParty.zip) 包含对应工程、第三方源码归档、通知及 Qt 库构建指引。
+应用源码位于 [`engineering/source/src/grademirror/`](engineering/source/src/grademirror/)。[构建说明](docs/BUILD.md) 列出锁定的依赖和打包入口。[完整源码与第三方材料 ZIP](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.2/GradeMirror-0.1.2-Source-and-ThirdParty.zip) 包含对应工程、第三方源码归档、通知及 Qt 库构建指引。
 
 
-反馈问题时，请附程序版本、CPU/GPU 版型、Windows 版本及复现步骤。可从「帮助」导出诊断日志，分享前请移除私人路径或照片。[GitHub Issues](https://github.com/PixelCraft2026/GradeMirror/issues)
+反馈问题时，请附程序版本、版型（标准版、兼容版或 CPU 版）、Windows 版本及复现步骤。可从「帮助」导出诊断日志，分享前请移除私人路径或照片。[GitHub Issues](https://github.com/PixelCraft2026/GradeMirror/issues)
 
 ## 支持 GradeMirror
 

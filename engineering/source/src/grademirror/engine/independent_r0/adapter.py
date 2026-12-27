@@ -332,7 +332,22 @@ def fit(pair: PreparedPair, *, allow_development_profile: bool,
         counts.fit += 1
     if progress:
         progress({"stage": "before_fit", "update": 0})
-    model, record = core.fit_pair(pair.before, pair.after, settings, device, progress)
+    runner = core.fit_pair
+    if not _short_test and recipe_kind == "development_image" and device == "cuda:0":
+        from ...light.runtime import operation
+        plan = operation()
+        if plan and plan.get("quality") == "fast" and plan.get("selection", {}).get("backend") == "gpu":
+            from ...light.portable import source_sha
+            from . import cuda_training
+            if source_sha(cuda_training.__file__) != "90d37813499c525695671f98d3abb2b4cd4fd8f97d7466bd8e344e8ad691d722":
+                raise ValueError("GPU_TRAINING_IMPLEMENTATION_CHANGED")
+            if cuda_training.supported(plan, device, settings):
+                runner = cuda_training.fit_pair
+    model, record = runner(pair.before, pair.after, settings, device, progress)
+    if runner is not core.fit_pair:
+        # Release unused blocks from the private training stream before
+        # the separate full-resolution rendering phase starts.
+        torch.cuda.empty_cache()
     parameters = _parameters(model)
     metadata = {"recipe_schema_version": RECIPE_SCHEMA_VERSION, "recipe_kind": recipe_kind,
                 "profile_id": PROFILE_ID,

@@ -50,6 +50,11 @@ def source_sha(path):
     return sha_file(Path(path))
 
 
+def gpu_role():
+    from .gpu_bundle import ROLE
+    return ROLE
+
+
 def executable(role):
     from .runtime import ROOT
     if role == "desktop":
@@ -119,6 +124,11 @@ def bind_dependencies(role):
     from ..cpu_replay.contract import digest
 
     package = manifest()
+    from . import gpu_bundle
+    wanted = {gpu_bundle.ROLE} if package["edition"] == "gpu" else set()
+    need(package["channel"] == (gpu_bundle.CHANNEL if wanted else "CPU") and all(
+        {name for name in ("cu124", "cu128") if (ctx.root / folder / name).exists()} == wanted
+        for folder in ("workers", "runtime")), "PORTABLE_MIXED_INSTALL")
     archive = packaged(ctx.root / "runtime/grademirror-code.zip")
     need(package["build"]["sha256"] == ctx.finder.index["source_build"] and
          package["build"]["sha256"] == digest(package["build"]["files"]), "PORTABLE_BUILD_ID")

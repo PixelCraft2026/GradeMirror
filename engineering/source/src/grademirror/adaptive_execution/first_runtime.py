@@ -42,7 +42,7 @@ class Guard(OriginalGuard):
    for item in (args[:2] if event=='os.rename' else args[:1]):
     if isinstance(item,(str,bytes,os.PathLike)):
      text=Path(os.fsdecode(item)).absolute().as_posix().lower()
-     need('/tests/workspaces/g56/' not in text and '/docs/evidence/gm-056/' not in text,'FIRST_OLD_EXECUTION_DATA_FORBIDDEN')
+     need('/tests/' not in text and '/docs/' not in text,'FIRST_OLD_EXECUTION_DATA_FORBIDDEN')
   return super().audit(event,args)
  def profile(self,frame,event,arg):
   if event!='call':return

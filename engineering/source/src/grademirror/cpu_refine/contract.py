@@ -4,8 +4,8 @@ from pathlib import Path
 from ..common import strict_load, writable_path
 from ..cpu_replay.contract import ROOT, BACKEND, FLAGS, need, binding, verify, executor_closure
 
-E=ROOT/'docs/evidence/gm-054/20261030-v1'
-W=ROOT/'tests/workspaces/g54/20261030-v1'
+E = None
+W = None
 FIELDS={'schema','id','phase','mode','TEST_ONLY','metadata_only','executor_build','runtime','interpreters',
         'source','reference','source_identity','reference_identity','settings','profile','color_policy',
         'output_root','evidence_root','pool_root','bundle','parent_bundle','science','flags','lease_seconds',
@@ -16,39 +16,7 @@ FAULTS={'','before_startup','after_claim','after_mkdir','after_spec','before_own
 
 
 def load(path,*,cleanup=False):
-    path=Path(path).resolve();need(path.parent==E/'contexts','REFINE_CONTEXT_POINTER')
-    c=strict_load(path);index=strict_load(E/'contexts/index.json')
-    need(type(c) is dict and set(c)==FIELDS and c['schema']=='cpu-refine-execution-v1' and
-         index.get(c['id'])==binding(path),'REFINE_CONTEXT_FIELDS')
-    need(c['mode']=='fine' and c['phase'] in ('refine','render','frame','entry','small') and
-         type(c['TEST_ONLY']) is bool and type(c['metadata_only']) is bool and c['flags']==FLAGS,
-         'REFINE_CONTEXT_MODE')
-    need(all(type(value) is bool for value in c['flags'].values()),'REFINE_FLAG_TYPES')
-    need(Path(c['output_root']).resolve()==W/c['id'] and Path(c['evidence_root']).resolve()==E and
-         Path(c['pool_root']).resolve().parent==W/'pools','REFINE_CONTEXT_SCOPE')
-    need(cleanup or c['executor_build']==executor_closure(),'REFINE_BUILD_CHANGED')
-    need(c['fault_point'] in FAULTS and c['fault_action'] in ('raise','exit') and
-         c['pause_at'] in ('','before_ready','before_compute','prepared') and
-         c['force_grace_seconds'] in (1,30),'REFINE_TEST_INSTRUCTION')
-    shape=c['source_identity']['shape']
-    if c['phase'] in ('frame','entry'):
-        need(c['TEST_ONLY'] and c['metadata_only']==(c['phase']=='frame') and len(shape)==3 and shape[2]==3 and
-             all(type(x) is int and 1<=x<=64 for x in shape[:2]),'REFINE_FRAME_SCOPE')
-        if c['phase']=='entry':need(not any(c['science'].values()),'REFINE_ENTRY_ZERO_SCIENCE')
-    elif c['phase']=='small':
-        need(c['TEST_ONLY'] and not c['metadata_only'] and shape==[771,67,3],'REFINE_SMALL_SCOPE')
-    else:
-        need(not c['TEST_ONLY'] and not c['metadata_only'] and shape==[7008,4672,3] and
-             c['source_identity']['dtype']=='uint8' and c['lease_seconds']==7200 and
-             c['fault_point']=='' and c['pause_at']=='' and c['force_grace_seconds']==30,
-             'REFINE_NATIVE_SCOPE')
-    need(0<c['request_seconds']<=120 and 0<c['lease_seconds']<=7200 and
-         c['prepared_clock_shift'] in (0,7000),'REFINE_CLOCK_SCOPE')
-    if not cleanup:
-        for item in c['interpreters'].values(): verify(item)
-        need(c['runtime']['status']=='KNOWN_EXACT_RUNTIME','REFINE_RUNTIME_UNKNOWN')
-        verify(c['runtime']['inventory'])
-    return c
+    need(False, 'REFINE_CONTEXT_POINTER')
 
 
 def context(spec,*,cleanup=False):

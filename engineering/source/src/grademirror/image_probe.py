@@ -38,9 +38,14 @@ def inspect_photos(*paths: Path) -> list[dict]:
         capability=headers_scope()
         if capability is not None:
             argv,env=worker("headers",resolved,data_root(),value=capability)
+        from .light.runtime import portable_gpu_console_free
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        if capability is not None and portable_gpu_console_free():
+            from .winproc import DETACHED_PROCESS
+            flags = DETACHED_PROCESS
         result = subprocess.run(argv, cwd=ROOT, env=env,
             capture_output=True, text=True, encoding="utf-8", errors="replace",
-            timeout=40, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            timeout=40, creationflags=flags)
         payload = json.loads(result.stdout)
     except (OSError, subprocess.SubprocessError, ValueError) as exc:
         raise GMError("IMAGE_INSPECTION_FAILED", str(exc), 3) from exc
@@ -60,8 +65,42 @@ def inspect_photos(*paths: Path) -> list[dict]:
     return photos
 
 
+_pair_headers = ContextVar("current_gpu_pair_headers", default=None)
+
+
+@contextmanager
+def reuse_pair_headers(plan, original, target):
+    """Only pass a fresh pair from this in-process desktop dispatch."""
+    from copy import deepcopy
+    token = _pair_headers.set((plan, deepcopy((original, target))))
+    try:
+        yield
+    finally:
+        _pair_headers.reset(token)
+
+
+def _take_pair(source, reference):
+    current = _pair_headers.get()
+    if current is None:
+        return None
+    _pair_headers.set(None)
+    from .light.runtime import operation
+    from .common import reject_reparse, sha_file
+    plan, pair = current
+    if operation() is not plan or plan.get("selection", {}).get("backend") != "gpu":
+        return None
+    for name, raw, info in zip(("source", "reference"), (source, reference), pair):
+        path = Path(raw).resolve(strict=True)
+        if str(path) != info.get("path") or info != plan.get(name):
+            return None
+        reject_reparse(Path(raw))
+        if path.stat().st_size != info["bytes"] or sha_file(path) != info["sha256"]:
+            raise GMError("INPUT_IDENTITY_MISMATCH", name, 3)
+    return pair
+
+
 def inspect_pair(source: Path, reference: Path) -> tuple[dict, dict]:
-    original, target = inspect_photos(source, reference)
+    original, target = _take_pair(source, reference) or inspect_photos(source, reference)
     if not pair_aspect_matches((original["width"], original["height"]),
                                (target["width"], target["height"])):
         raise GMError("PAIR_ASPECT_RATIO_MISMATCH",

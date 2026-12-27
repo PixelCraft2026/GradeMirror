@@ -1,4 +1,4 @@
-"""Audited GM-003 delivery import and movable, file-backed B0 project views.
+"""Movable, file-backed B0 project views.
 
 Only small recipe, parameter and reference files are embedded. This module uses
 the standard library and does not decode photographs or import the model.
@@ -21,27 +21,9 @@ from .project import (
     _read_project_manifest, _resolve_project_relative_file, _rollback_created_paths,
     _runtime_status, _safe_json_digest, _validate_runtime_inventory, _write_json,
 )
-from .common import PRODUCT_ROOT, writable_path
+from .common import writable_path
 
 
-APPROVED_JOB = "0065c6de-e287-488b-bde9-43c09e143d51"
-APPROVED_ATTEMPT = "73ea00ec-4591-4e67-b250-43f27be30ee7"
-APPROVED_DELIVERY = "gm003-group15-01b4a0a3c259"
-APPROVED_RECOVERY = "gm003-group15-half-recovery-27e38e6ca934"
-SOURCE_SHA256 = "e5e3e7ea36dfa4c1040e39a8cadcec56e7e43e1278ed3e48d0e0da46e5be8e91"
-REFERENCE_SHA256 = "a73141ca05b535b784e8d059891ef87b6d106917e7322dd0016e1793c8fa31c1"
-RECIPE_SHA256 = "6ffbdf22a2a892000b227f97229614b212a6ee4bdf86b7481b8931dc422516e7"
-RECIPE_FILE_SHA256 = "1cb299458a5d5ddc5781510334b5290d91187e93a65541e0348f7c027ef61dff"
-PARAMETERS_SHA256 = "b99c6509ba83ab95e3b6c408e787afdc160940dd5f85436d3bed2b93b4d9b1b1"
-PARAMETER_VALUES_SHA256 = "c4007c90471d061885fef4838d4a1f26b90fa800bf47f1ecf9b5f68c1b64d251"
-CORE_SHA256 = "8070e8d3a1bc483130cdfe071e869d72569e5e86ffeddf1a899d1b9a4381bfbd"
-ORIGINAL_COMMIT_SHA256 = "5812fdfb593db51016ec19b7a2e9e27c3e151d227e70bde1c39c571ee095feb1"
-SEMANTIC_AUDIT_SHA256 = "d5ba82d4a82d05a089a62972ef9a934168588f800ec54c0ec131052c5eab6827"
-RECOVERY_COMMIT_SHA256 = "7d2dedba6ac5e7d94434dd35141e693e48af682df8ab58a996141d7b5898d7fe"
-HALF_Q16_SHA256 = "bfa798fab15e60040773272e3390aeb98e1e5a62ba46596c9880eef7284c7924"
-ONE_Q16_SHA256 = "d38224e3f12641bc8035134e93938b7783dd4400f37ff73b518c92ce970e75de"
-SOURCE_Q16_SHA256 = "fd076e350316264f47895c3ef8c51b5ad64dafbc5d3fd838b8ec238d091171c2"
-RUNTIME = {"id": "independent-b0-v1", "version": "0.2.0"}
 PROJECT_REVISION_FORMAT = "grademirror.project_revision"
 ARTIFACT_INDEX_FORMAT = "grademirror.artifacts"
 PROJECT_REVISION_FILE = f"revisions/{INITIAL_REVISION_ID}/project-revision.json"
@@ -81,147 +63,6 @@ def _copy_small_file(source: Path, destination: Path, expected: str, *, max_byte
     _verified_file(destination, expected)
 
 
-def _audit_origin(delivery: Path) -> tuple[dict[str, Any], dict[str, Any], Path, Path]:
-    """Verify fixed accepted evidence and every original commit artifact byte."""
-    approved = PRODUCT_ROOT / "outputs" / APPROVED_DELIVERY
-    _require(delivery == approved.resolve(strict=True), "delivery is not the reviewed GM-003 bundle")
-    origin = (PRODUCT_ROOT / "jobs/gm003" / APPROVED_JOB / APPROVED_ATTEMPT)
-    commit_path = _verified_file(origin / "commit.json", ORIGINAL_COMMIT_SHA256)
-    audit_path = _verified_file(
-        PRODUCT_ROOT / "docs/evidence/gm-003/group15-headless-20261017-v1/final-semantic-audit.json",
-        SEMANTIC_AUDIT_SHA256)
-    commit, audit = _read_json(commit_path), _read_json(audit_path)
-    _require(commit.get("state") == "COMPLETE" and commit.get("job_id") == APPROVED_JOB
-             and commit.get("attempt_id") == APPROVED_ATTEMPT,
-             "original durable commit identity is invalid")
-    _require(audit.get("decision") == "TASK_NOT_COMPLETED"
-             and audit.get("reason") == "ALPHA_HALF_EXPORT_ROUTED_TO_ZERO"
-             and audit.get("job_id") == APPROVED_JOB,
-             "original semantic failure record is missing")
-    _require(commit.get("input_identity", {}).get("source", {}).get("sha256") == SOURCE_SHA256
-             and commit.get("input_identity", {}).get("reference", {}).get("sha256") == REFERENCE_SHA256,
-             "original commit input binding is invalid")
-    artifact_rows = commit.get("artifacts")
-    _require(isinstance(artifact_rows, list) and len(artifact_rows) == 11,
-             "original commit artifact set is incomplete")
-    artifacts: dict[str, dict[str, Any]] = {}
-    for row in artifact_rows:
-        relative = row.get("path")
-        _require(isinstance(relative, str) and relative not in artifacts and "\\" not in relative
-                 and not relative.startswith("/") and all(part not in {"", ".", ".."}
-                                                         for part in relative.split("/")),
-                 "original artifact path is unsafe or repeated")
-        _verified_file(delivery.joinpath(*relative.split("/")), row["sha256"], row["bytes"])
-        artifacts[relative] = row
-    _require(artifacts["recipe/recipe.json"]["sha256"] == RECIPE_FILE_SHA256
-             and artifacts["recipe/parameters.npz"]["sha256"] == PARAMETERS_SHA256
-             and artifacts["project/references/" + REFERENCE_SHA256 + ".png"]["sha256"] == REFERENCE_SHA256,
-             "original recipe, parameter or embedded reference binding changed")
-    old_recipe = _read_json(delivery / "recipe/recipe.json")
-    _require(old_recipe.get("recipe_schema_version") == "0.2.0"
-             and old_recipe.get("recipe_kind") == "development_image"
-             and old_recipe.get("recipe_sha256") == RECIPE_SHA256
-             and _canonical_digest(old_recipe) == RECIPE_SHA256
-             and old_recipe.get("archive_sha256") == PARAMETERS_SHA256
-             and old_recipe.get("parameter_sha256") == PARAMETER_VALUES_SHA256
-             and old_recipe.get("core_sha256") == CORE_SHA256
-             and old_recipe.get("source_sha256") == SOURCE_SHA256
-             and old_recipe.get("reference_sha256") == REFERENCE_SHA256
-             and old_recipe.get("production_qualified") is False,
-             "approved algorithm recipe identity changed")
-    _require(old_recipe.get("settings", {}).get("updates") == 1000
-             and old_recipe.get("settings", {}).get("windows") == 484
-             and old_recipe.get("settings", {}).get("seed") == 42,
-             "approved B0 settings changed")
-    old_project = _read_json(delivery / "project/project.json")
-    _require(old_project.get("schema_version") == "0.1.0"
-             and old_project.get("source", {}).get("byte_sha256") == SOURCE_SHA256
-             and old_project.get("reference", {}).get("byte_sha256") == REFERENCE_SHA256,
-             "original metadata project binding changed")
-    return old_project, old_recipe, origin, commit_path
-
-
-def _recovery_artifact(recovery, path):
-    rows=recovery.get("artifacts", {})
-    exact=rows.get(str(path))
-    if exact is not None:
-        return exact
-    # The commit itself has the exact frozen SHA. A portable copy can retain
-    # the original absolute artifact names while its files are relocated.
-    matches=[item for name,item in rows.items() if Path(name).name==path.name]
-    _require(len(matches)==1,"recovery artifact identity is ambiguous")
-    return matches[0]
-
-
-def _audit_recovery(commit=None, root=None) -> tuple[dict[str, Any], dict[str, Any], Path]:
-    _require((commit is None)==(root is None),"both recovery paths are required")
-    recovery_path = _verified_file(
-        commit if commit is not None else
-        PRODUCT_ROOT / "docs/evidence/gm-003/half-recovery-20261017-v1/recovery-commit.json",
-        RECOVERY_COMMIT_SHA256)
-    recovery = _read_json(recovery_path)
-    output = _canonical_project_root(root) if root is not None else PRODUCT_ROOT / "outputs" / APPROVED_RECOVERY
-    _require(recovery.get("decision") == "HALF_EXPORT_RECOVERY_ENGINEERING_COMPLETE"
-             and recovery.get("recipe_sha256") == RECIPE_SHA256
-             and recovery.get("half_q16_sha256") == HALF_Q16_SHA256
-             and recovery.get("fit_count") == 0 and recovery.get("render_count") == 1,
-             "recovery semantic binding changed")
-    expected = {
-        "alpha0.5.jpg": "0d77edd9d4fcef46c3845c0c73e1eeb21d73e1cc4da387cb77d3cb3e3b84af31",
-        "alpha0.5.tif": "e73996fc5c0aea26042fd8afd743e09e0235c1a815b79eb94d2655b7872595b4",
-        "provenance.json": "9d5b1b38ac91927795dcf46ea3e66cce96c9747a0791bc12460392b0ee85a888",
-    }
-    for name, digest in expected.items():
-        path = output / name
-        item = _recovery_artifact(recovery,path)
-        _require(isinstance(item, dict) and item.get("sha256") == digest,
-                 "recovery artifact is absent from its commit")
-        _verified_file(path, digest, item["bytes"])
-    provenance = _read_json(output / "provenance.json")
-    _require(provenance.get("origin_job_id") == APPROVED_JOB
-             and provenance.get("origin_attempt_id") == APPROVED_ATTEMPT
-             and provenance.get("recipe_sha256") == RECIPE_SHA256
-             and provenance.get("half_q16_sha256") == HALF_Q16_SHA256
-             and provenance.get("origin_half_outputs") == "INVALID_HALF_STRENGTH_RETAINED",
-             "recovery provenance does not bind the reviewed original")
-    _require(recovery.get("tiff_export", {}).get("receipt", {}).get("readback", {}).get("pixel_exact") is True
-             and recovery["tiff_export"]["receipt"]["readback"]["pixel_sha256"] == HALF_Q16_SHA256,
-             "recovered TIFF has no valid full-pixel readback")
-    return recovery, provenance, output
-
-
-def _artifact_index(original: Path, commit: dict[str, Any], recovery: dict[str, Any],
-                    recovery_root: Path) -> dict[str, Any]:
-    original_rows = {row["path"]: row for row in commit["artifacts"]}
-    entries: list[dict[str, Any]] = []
-    for alpha, status, root, prefix, q16 in [
-        (1.0, "VALID", original, "alpha1", ONE_Q16_SHA256),
-        (0.5, "VALID", recovery_root, "alpha0.5", HALF_Q16_SHA256),
-        (0.5, "INVALID_HALF_STRENGTH", original, "alpha0.5", SOURCE_Q16_SHA256),
-    ]:
-        for ext in ("jpg", "tif"):
-            name = f"{prefix}.{ext}"
-            file = root / name
-            row = (original_rows[name] if root == original else _recovery_artifact(recovery,file))
-            entries.append({
-                "alpha_requested": alpha, "status": status,
-                "alpha_actual": 0.0 if status != "VALID" else alpha,
-                "format": "TIFF" if ext == "tif" else "JPEG",
-                "external_path": str(file), "bytes": row["bytes"], "sha256": row["sha256"],
-                "q16_sha256": q16,
-                "evidence": "original_commit_and_semantic_audit" if root == original else "recovery_commit_and_provenance",
-            })
-    return {
-        "format": ARTIFACT_INDEX_FORMAT, "schema_version": PORTABLE_PROJECT_SCHEMA_VERSION,
-        "recipe_sha256": RECIPE_SHA256, "source_sha256": SOURCE_SHA256,
-        "origin_job_id": APPROVED_JOB, "origin_attempt_id": APPROVED_ATTEMPT,
-        "original_commit_sha256": ORIGINAL_COMMIT_SHA256,
-        "semantic_audit_sha256": SEMANTIC_AUDIT_SHA256,
-        "recovery_commit_sha256": RECOVERY_COMMIT_SHA256,
-        "entries": entries,
-    }
-
-
 def import_gm003_delivery(
     delivery_root: str | os.PathLike[str],
     project_path: str | os.PathLike[str],
@@ -230,99 +71,8 @@ def import_gm003_delivery(
     recovery_commit: Path | None = None,
     recovery_output: Path | None = None,
 ) -> dict[str, Any]:
-    """Explicitly import the fixed, reviewed GM-003 original plus half recovery.
-
-    The destination must be a new ``.grademirror`` directory. This verifies
-    frozen bytes and writes only the small files needed to reopen and replay.
-    It never executes a model or decodes source/reference pixels.
-    """
-    delivery = _canonical_project_root(delivery_root)
-    old_project, old_recipe, origin, commit_path = _audit_origin(delivery)
-    recovery, _, recovery_root = _audit_recovery(recovery_commit,recovery_output)
-    commit = _read_json(commit_path)
-    original_source = Path(old_project["source"]["canonical_path"])
-    source = _canonical_regular_file(source_path or original_source, label="source")
-    source_hash, source_bytes = _hash_file(source)
-    _require(source_hash == SOURCE_SHA256 and source_bytes == old_project["source"]["bytes"],
-             "source bytes do not match the approved recipe")
-
-    raw = Path(project_path).expanduser()
-    destination = writable_path(raw)
-    if raw.exists() or raw.is_symlink() or destination.exists() or destination.is_symlink():
-        raise ProjectExistsError(f"project destination already exists: {destination}")
-    if destination.suffix != ".grademirror":
-        raise ProjectFormatError("portable project destination must end in .grademirror")
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    created: list[Path] = []
-    try:
-        destination.mkdir()
-        created.append(destination)
-        references_dir = destination / "references"
-        references_dir.mkdir()
-        created.append(references_dir)
-        revisions_dir = destination / "revisions"
-        revisions_dir.mkdir()
-        created.append(revisions_dir)
-        revision_dir = revisions_dir / INITIAL_REVISION_ID
-        revision_dir.mkdir()
-        created.append(revision_dir)
-        embedded = _copy_reference(
-            delivery / "project/references" / f"{REFERENCE_SHA256}.png", references_dir)
-        created.append(destination / embedded["relative_path"])
-        _require(embedded["byte_sha256"] == REFERENCE_SHA256
-                 and embedded["bytes"] == old_project["reference"]["bytes"],
-                 "embedded reference copy changed")
-        embedded["name"] = "ref15.png"
-        recipe_file = revision_dir / "recipe.json"
-        _copy_small_file(delivery / "recipe/recipe.json", recipe_file,
-                         RECIPE_FILE_SHA256, max_bytes=256 * 1024)
-        created.append(recipe_file)
-        parameter_file = revision_dir / "parameters.npz"
-        _copy_small_file(delivery / "recipe/parameters.npz", parameter_file,
-                         PARAMETERS_SHA256, max_bytes=4 * 1024 * 1024)
-        created.append(parameter_file)
-        index_file = revision_dir / "artifacts.json"
-        _write_json(index_file, _artifact_index(delivery, commit, recovery, recovery_root), replace=False)
-        created.append(index_file)
-        index_sha, _ = _hash_file(index_file)
-        revision = {
-            "format": PROJECT_REVISION_FORMAT,
-            "schema_version": PORTABLE_PROJECT_SCHEMA_VERSION,
-            "revision_id": INITIAL_REVISION_ID,
-            "artifact_kind": "independent_b0_recipe",
-            "source_sha256": SOURCE_SHA256,
-            "reference_sha256": REFERENCE_SHA256,
-            "required_runtime": RUNTIME,
-            "algorithm_recipe_relative_path": ALGORITHM_RECIPE_FILE,
-            "algorithm_recipe_file_sha256": RECIPE_FILE_SHA256,
-            "algorithm_recipe_sha256": RECIPE_SHA256,
-            "parameters_relative_path": PARAMETERS_FILE,
-            "parameters_sha256": PARAMETERS_SHA256,
-            "artifacts_relative_path": ARTIFACT_INDEX_FILE,
-            "artifacts_sha256": index_sha,
-            "created_by": {"app": "GradeMirror", "app_version": APP_VERSION},
-        }
-        revision_file = revision_dir / "project-revision.json"
-        _write_json(revision_file, revision, replace=False)
-        created.append(revision_file)
-        manifest = {
-            "format": PROJECT_FORMAT, "schema_version": PORTABLE_PROJECT_SCHEMA_VERSION,
-            "project_id": str(uuid.uuid4()),
-            "created_by": {"app": "GradeMirror", "app_version": APP_VERSION},
-            "current_revision": INITIAL_REVISION_ID,
-            "source": {"storage": "linked", "canonical_path": str(source),
-                       "name": source.name, "relative_candidate_path": source.name,
-                       "byte_sha256": SOURCE_SHA256, "bytes": source_bytes},
-            "reference": embedded, "revisions": [INITIAL_REVISION_ID],
-            "extensions": {"import_origin": "GM-003-group15-reviewed"},
-        }
-        manifest_file = destination / "project.json"
-        _write_json(manifest_file, manifest, replace=False)
-        created.append(manifest_file)
-    except Exception:
-        _rollback_created_paths(created)
-        raise
-    return open_portable_project(destination, available_runtimes={RUNTIME["id"]: RUNTIME["version"]})
+    """The archived development import is not a public project format."""
+    raise ProjectFormatError("Unsupported import. Open a saved GradeMirror project instead.")
 
 
 def promote_fitted_recipe(project_path: str | os.PathLike[str],

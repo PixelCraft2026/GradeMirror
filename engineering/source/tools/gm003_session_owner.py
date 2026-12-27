@@ -45,6 +45,7 @@ def main(session_dir: Path):
     expired = False
     client_exited = False
     actual_handle=None;actual_identity=None
+    startup_aborted = False
     try:
         if spec.get('backend_id') is not None:
             from grademirror.hybrid_replay.audit import start
@@ -57,7 +58,8 @@ def main(session_dir: Path):
         light=operation() is not None
         if light:
             argv,env=worker("host",(session_dir,),session_dir)
-        host = job.spawn(argv, str(session_dir), env)
+        from grademirror.light.runtime import fast_worker_profile
+        host = job.spawn(argv, str(session_dir), env, launch_profile=fast_worker_profile())
         atomic_json(session_dir / "host-process.json", host)
         while job.poll() is None:
             if (spec.get('backend_id') is not None or light) and actual_handle is None and (session_dir/'host-entry.json').is_file():
@@ -68,6 +70,16 @@ def main(session_dir: Path):
                         !=win.identity_key(actual_identity)):
                     raise RuntimeError('HYBRID_HOST_IDENTITY_UNKNOWN')
                 atomic_json(session_dir/'host-actual.json',actual_identity)
+            if (actual_handle and light and spec.get("light_exact_exit")
+                    and spec.get("backend_id") is None and (session_dir / "startup-failure.json").is_file()):
+                failure = strict_load(session_dir / "startup-failure.json")
+                if (failure.get("owner_pid") == owner["pid"]
+                        and failure.get("session_id") == spec["session_id"]):
+                    # The supervisor has abandoned startup. Only this owner
+                    # can terminate the Job and prove the exact waits below.
+                    startup_aborted = True
+                    job.terminate()
+                    break
             job.memory_peak()
             client = spec.get("client_identity")
             # A GUI owns this session for its lifetime, including an abrupt
@@ -116,6 +128,7 @@ def main(session_dir: Path):
             "rss_sample_complete": job.rss_sample_complete,
             "session_id": spec["session_id"], "idle_expired": expired,
             "client_exited": client_exited,
+            **({"startup_aborted": True} if startup_aborted else {}),
             "actual_host_identity": actual_identity, "actual_host_handle_wait": actual_wait})
         return 0 if exit_code == 0 else 9
     except BaseException:

@@ -34,6 +34,73 @@ if (__name__ == '__main__' and len(sys.argv) == 2 and not sys.argv[1].startswith
 from grademirror.engine import photo_codec as codec
 
 
+
+def _resident_quantize(source, result, alpha, *, bits=None, check=None, observe=None, stats=None, auxiliary_bits=None):
+    from grademirror.export_pixels import mix_quantize
+    from grademirror.light.runtime import operation
+    plan = operation()
+    if (not plan or plan.get("selection", {}).get("backend") != "gpu"
+            or auxiliary_bits is not None or getattr(source, "size", 0) < 3000000
+            or source.ndim != 3 or source.shape[0] < 8):
+        return mix_quantize(source, result, alpha, bits=bits, check=check, observe=observe,
+                            stats=stats, auxiliary_bits=auxiliary_bits)
+    import numpy as np
+    if type(alpha)not in(float,int)or not math.isfinite(alpha)or not 0<=alpha<=1:raise ValueError('ALPHA_INVALID')
+    if (not isinstance(source,np.ndarray)or source.dtype not in(np.uint8,np.uint16)or source.ndim!=3 or source.shape[-1]!=3 or min(source.shape)<1):raise ValueError('EXPORT_SOURCE_INVALID')
+    if not isinstance(result,np.ndarray)or result.dtype!=np.float32 or result.shape!=source.shape:raise ValueError('EXPORT_RESULT_INVALID')
+    bits=source.dtype.itemsize*8 if bits is None else bits
+    if type(bits)is not int or bits not in(8,16):raise ValueError('EXPORT_BITS_INVALID')
+    q = np.empty(source.shape, dtype=np.uint8 if bits == 8 else np.uint16)
+    summary = stats if stats is not None else {}
+    summary.update(block_rows=64, blocks=0, rows=0, target_bits=bits,
+                   full_target_arrays=1, full_float_blend_arrays=0,
+                   quantize8_blocks=0, quantize16_blocks=0, auxiliary_sha256=None)
+    from grademirror.engine import group15_codec as integer_codec
+    # One bounded FP64 buffer replaces the codec's per-strip allocation.
+    # Float32 intermediates and the FP64 round-to-even order stay separate.
+    step = 8
+    shape = (step, *source.shape[1:])
+    first = np.empty(shape, dtype=np.float32)
+    second = np.empty_like(first)
+    wide = np.empty(shape, dtype=np.float64)
+    scale = np.float32(np.iinfo(source.dtype).max)
+    strength = np.float32(alpha)
+    maximum = np.iinfo(q.dtype).max
+    counter = 'quantize' + str(bits) + '_blocks'
+    summary.update(scratch_float32_arrays=2, scratch_float32_bytes=first.nbytes+second.nbytes,
+                   scratch_float64_bytes=wide.nbytes, max_float_block_bytes=second.nbytes,
+                   max_float_block_shape=list(shape), quantize_rows=step)
+    if observe:
+        observe('Q', q)
+    for row in range(0, len(source), 64):
+        if check:
+            check()
+        end = min(row+64, len(source))
+        for start in range(row, end, step):
+            region = slice(start, min(start+step, end))
+            count = len(source[region])
+            s, mixed, block = first[:count], second[:count], wide[:count]
+            np.copyto(s, source[region], casting='unsafe')
+            np.divide(s, scale, out=s)
+            np.subtract(result[region], s, out=mixed)
+            np.multiply(mixed, strength, out=mixed)
+            np.add(s, mixed, out=mixed)
+            if observe:
+                observe('mixed_block', mixed)
+            integer_codec._require(np.isfinite(mixed).all(), "PIXELS_NONFINITE")
+            np.copyto(block, mixed)
+            np.clip(block, 0.0, 1.0, out=block)
+            block *= maximum
+            np.rint(block, out=block)
+            np.copyto(q[region], block, casting='unsafe')
+        summary[counter] += 1
+        summary['blocks'] += 1
+        summary['rows'] += end-row
+    if check:
+        check()
+    return q
+
+
 def _sha_array(array):
     return hashlib.sha256(memoryview(array).cast("B")).hexdigest()
 
@@ -218,11 +285,10 @@ class Host:
         return self._export_observation
 
     def _blend(self,alpha,*,bits=None,check=None,auxiliary_bits=None,export=False):
-        from grademirror.export_pixels import mix_quantize
         self._consumer_boundary("export" if export else "blend", point="resident-export-mix" if export else "resident-blend")
         observation=self._export_event('mix_before');stats={};started=time.perf_counter()
         try:
-            q=mix_quantize(self.source,self.y,alpha,bits=bits,check=check,stats=stats,
+            q=_resident_quantize(self.source,self.y,alpha,bits=bits,check=check,stats=stats,
                 auxiliary_bits=auxiliary_bits,observe=observation.track if observation else None)
             self.blend_count+=1;self._export_event('quantized')
             return q,stats
@@ -551,8 +617,9 @@ class Host:
             # A repeated key uses the saved intent's already validated pixel
             # hash. It reaches publish_export's semantic/file-identity check
             # without another full-image blend, encode, or TIFF readback.
-            key_hash = hashlib.sha256(export["request_key"].encode("utf-8")).hexdigest()
-            intent_path = self.session_dir / ".gm004a-exports" / key_hash / "intent.json"
+            from grademirror.gm004a_export import _request_dir
+            transaction, _ = _request_dir(self.session_dir, export["request_key"])
+            intent_path = transaction / "intent.json"
             existing = strict_load(intent_path) if intent_path.is_file() else None
             quantized = None
             active_path=self.session_dir/'active-operation.json'
@@ -574,18 +641,38 @@ class Host:
                 if phases:
                     phases.mark(stage)
                     emit(operation/"light-export-progress.json",stage)
-            if existing is not None:
-                export["expected_pixels_sha256"] = existing["request"]["expected_pixels_sha256"]
-            else:
-                export_phase("mixing")
-                quantized,_ = self._blend(export["alpha"],bits=export['bit_depth'],check=check_export,export=True)
-                export["expected_pixels_sha256"] = _sha_array(quantized)
             export["source_path"] = self.spec["source_path"]
             from grademirror.export_metadata import policy_for_export_key
             prior_request = existing["request"] if existing is not None else None
-            if not (encoding and derived(source_format, export["format"], hdr)):
-                export.update(policy_for_export_key(export["source_path"], export["source_sha256"],
-                                                prior=prior_request, requested=export.get("metadata_policy_id")))
+            metadata = not (encoding and derived(source_format, export["format"], hdr))
+            def inspect_policy():
+                return policy_for_export_key(export["source_path"], export["source_sha256"],
+                    prior=prior_request, requested=export.get("metadata_policy_id"))
+            def prepare_pixels():
+                export_phase("mixing")
+                pixels, _ = self._blend(export["alpha"], bits=export['bit_depth'], check=check_export, export=True)
+                export["expected_pixels_sha256"] = _sha_array(pixels)
+                return pixels
+            active = light_plan()
+            if (existing is None and metadata and export["format"] == "tiff" and active
+                    and active["selection"]["backend"] == "gpu" and self.source.size >= 3000000):
+                # Only overlap independent reads. Join both before opening
+                # the transaction. Metadata application rechecks the source.
+                from concurrent.futures import ThreadPoolExecutor
+                with ThreadPoolExecutor(max_workers=1) as pool:
+                    pending = pool.submit(inspect_policy)
+                    quantized = prepare_pixels()
+                    export.update(pending.result())
+            else:
+                if existing is not None:
+                    export["expected_pixels_sha256"] = existing["request"]["expected_pixels_sha256"]
+                else:
+                    quantized = prepare_pixels()
+                if metadata:
+                    export.update(inspect_policy())
+            parallel_tiff = bool(existing is None and metadata and active and active.get("quality") == "fast"
+                                 and active["selection"]["backend"] == "gpu" and export["format"] == "tiff"
+                                 and self.source.size >= 3000000 and not active.get("validation_evidence"))
             def writer(temp, req):
                 nonlocal quantized
                 self._consumer_boundary("export", point="resident-export-encode", quantized=quantized)
@@ -611,14 +698,28 @@ class Host:
                 self._export_event('encode_after')
                 if req["format"] != "jpeg" or self.hybrid is None:
                     quantized = None
-            def validator(temp, req):
+            pixel_readback = None
+
+            def start_readback():
                 self._consumer_boundary("readback", point="resident-export-readback", quantized=quantized)
                 export_phase("metadata_verify")
                 self._export_event('readback_before')
+
+            def begin_tiff(readers, temp, req):
+                nonlocal pixel_readback
+                start_readback()
+                pixel_readback = readers.submit(codec.readback_tiff, temp, self.source_info["icc_bytes"],
+                                                expected_pixel_sha256=req["expected_pixels_sha256"])
+                return pixel_readback
+
+            def validator(temp, req):
+                if pixel_readback is None:
+                    start_readback()
                 if req["format"] == "tiff":
-                    receipt = codec.readback_tiff(temp, self.source_info["icc_bytes"],
-                        expected_pixel_sha256=req["expected_pixels_sha256"])
-                    atomic_json(self.session_dir / ".gm004a-exports" / key_hash / "codec-readback.json",
+                    receipt = (pixel_readback.result() if pixel_readback is not None else
+                               codec.readback_tiff(temp, self.source_info["icc_bytes"],
+                                                  expected_pixel_sha256=req["expected_pixels_sha256"]))
+                    atomic_json(transaction / "codec-readback.json",
                         {"request_key": req["request_key"], "readback_count": 1, "receipt": receipt})
                     pixel_hash = receipt["pixel_sha256"]
                 elif req["format"] == "jpeg":
@@ -632,7 +733,7 @@ class Host:
                         maximum=0
                         for row in range(0,len(decoded),64):
                             maximum=max(maximum,int(self.np.max(self.np.abs(decoded[row:row+64].astype(self.np.int16)-quantized[row:row+64].astype(self.np.int16)))))
-                        atomic_json(self.session_dir/'.gm004a-exports'/key_hash/'codec-readback.json',
+                        atomic_json(transaction/'codec-readback.json',
                             dict(readback_count=1,decoded_pixel_sha256=_sha_array(decoded),preencode_Q8_sha256=req['expected_pixels_sha256'],
                                  lossy=True,pixel_exact_required=False,max_difference=maximum))
                         del decoded;codec._check_unchanged(temp,before)
@@ -678,7 +779,8 @@ class Host:
                 code='EXPORT_SOURCE_EXIF' if stage=='保留原图 EXIF' else 'EXPORT_METADATA_VERIFY'
                 OperationStore(self.session_dir.parents[3]).transition(export['operation_job_id'],export['operation_attempt_id'],'RUNNING','source_exif' if stage=='保留原图 EXIF' else 'metadata_verify',code)
             result = publish_export(self.session_dir, destination, export, writer,
-                                    validator, publication_guard=publication_guard, metadata_check=check_export, metadata_progress=metadata_progress)
+                                    validator, publication_guard=publication_guard, metadata_check=check_export, metadata_progress=metadata_progress,
+                                    parallel_tiff=parallel_tiff, begin_tiff=begin_tiff if parallel_tiff else None)
             if getattr(self,'hybrid',None) is not None:
                 from grademirror.hybrid_replay.contract import versions
                 result.update(versions(self.lease))

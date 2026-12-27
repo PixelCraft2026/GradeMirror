@@ -87,15 +87,43 @@ def export_transaction(directory, key_hash):
     legacy=directory/'.gm004a-exports'/key_hash
     short=preview_cpu_export(directory,key_hash)
     if short is None:
+        short=preview_jobs_export(directory,key_hash)
+    if short is None:
         return legacy
     # Failed mkdirs can leave an empty legacy directory. An existing
     # transaction keeps its original location for retry and recovery.
-    if legacy.is_dir() and any((legacy/name).is_file()
-                               for name in ('intent.json','prepared.json','commit.json','cancelled.json')):
+    # Probe the short parent first. Stat on a nonexistent 270+ character
+    # descendant can itself fail in a process with legacy Win32 limits.
+    reject_reparse(legacy.parent)
+    if legacy.parent.is_dir() and any(p == legacy for p in legacy.parent.iterdir()):
         reject_reparse(legacy)
-        need(not (short/'intent.json').exists(),'PREVIEW_EXPORT_TRANSACTION_AMBIGUOUS')
-        return legacy
+        receipts = {'intent.json','prepared.json','commit.json','cancelled.json'}
+        if any(p.name.lower() in receipts for p in legacy.iterdir()):
+            need(not (short/'intent.json').exists(),'PREVIEW_EXPORT_TRANSACTION_AMBIGUOUS')
+            return legacy
     return short
+
+
+def preview_jobs_export(directory, key_hash):
+    """Compact GPU/mixed export receipts, scoped to the active runtime slot and session."""
+    from hashlib import sha256
+    local = os.environ.get('LOCALAPPDATA')
+    if not local or not Path(local).is_absolute():
+        return None
+    from ..light.runtime import data_root
+    home = data_root()
+    jobs = home/'jobs'
+    if not directory.is_relative_to(jobs):
+        return None
+    relative = directory.relative_to(jobs)
+    if len(relative.parts) < 4 or relative.parts[-4] != 'gm004a-operations' or relative.name != 'session':
+        return None
+    need('..' not in relative.parts and re.fullmatch(r'[0-9a-f]{64}', key_hash),
+         'PREVIEW_EXPORT_SESSION_PATH')
+    reject_reparse(directory)
+    identity = os.path.normcase(str(relative)).encode('utf-8')
+    token = sha256(identity + b'\0' + bytes.fromhex(key_hash)).digest()
+    return ancestors(home/'x'/_base32(token))
 
 def preview_cpu_attempt(directory):
     """Identify an ordinary CPU preview session without aliasing its UUIDs."""
@@ -104,7 +132,8 @@ def preview_cpu_attempt(directory):
     local=os.environ.get('LOCALAPPDATA')
     if not local or not Path(local).is_absolute():
         return None
-    cpu=Path(local)/'GradeMirror'/'LightPreview'/'cpu'
+    from ..light.runtime import data_root
+    cpu=data_root()/'cpu'
     runs=cpu/'runs'
     if not directory.is_absolute() or not directory.is_relative_to(runs):
         return None
@@ -127,7 +156,23 @@ def preview_cpu_export(directory, key_hash):
         return None
     cpu, ids = session
     need(re.fullmatch(r'[0-9a-f]{64}', key_hash), 'PREVIEW_EXPORT_KEY_HASH')
-    return ancestors(cpu/'x'/_base32(ids)/_base32(bytes.fromhex(key_hash)))
+    from hashlib import sha256
+    raw = bytes.fromhex(key_hash)
+    previous = cpu/'x'/_base32(ids)/_base32(raw)
+    # Include the manifest writer's random suffix, not only intent.json.
+    longest = previous/('.gm004a-manifest-' + 'x'*8 + '.partial')
+    if len(str(longest).encode('utf-16-le', 'surrogatepass')) < 520:
+        return ancestors(previous)
+    compact = ancestors(cpu/'x'/_base32(sha256(ids + raw).digest()))
+    # Keep existing sessions and their cancellation markers addressable.
+    reject_reparse(previous.parent)
+    if previous.parent.is_dir() and any(p == previous for p in previous.parent.iterdir()):
+        reject_reparse(previous)
+        if any(previous.iterdir()):
+            need(not compact.is_dir() or not any(compact.iterdir()),
+                 'PREVIEW_EXPORT_TRANSACTION_AMBIGUOUS')
+            return previous
+    return compact
 
 def receiver_directory(directory):
     from hashlib import sha256

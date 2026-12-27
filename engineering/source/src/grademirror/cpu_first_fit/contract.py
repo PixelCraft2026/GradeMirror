@@ -6,8 +6,8 @@ from pathlib import Path
 from ..common import strict_load, writable_path
 from ..cpu_replay.contract import ROOT, BACKEND, FLAGS, need, digest, binding, verify, executor_closure
 
-E = ROOT / 'docs/evidence/gm-053/20261030-v1'
-W = ROOT / 'tests/workspaces/g53/20261030-v1'
+E = None
+W = None
 FIELDS = {'schema', 'id', 'phase', 'mode', 'TEST_ONLY', 'metadata_only', 'executor_build',
           'runtime', 'interpreters', 'source', 'reference', 'source_identity', 'reference_identity',
           'settings', 'profile', 'color_policy', 'output_root', 'evidence_root', 'pool_root',
@@ -38,37 +38,7 @@ def load(path, *, cleanup=False):
     if path.parent.name=='contexts' and path.parent.parent.name=='.adaptive':
         from ..adaptive_execution.context import load as application_load
         return application_load(path,cleanup=cleanup)
-    if path.parent == ROOT/'docs/evidence/gm-054/20261030-v1/contexts':
-        from ..cpu_refine.contract import load as refine_load
-        return refine_load(path,cleanup=cleanup)
-    need(path.parent == E / 'contexts', 'FIRST_FIT_MANIFEST_POINTER')
-    item = binding(path)
-    index = strict_load(E / 'contexts/index.json')
-    c = strict_load(path)
-    need(type(c) is dict and set(c) == FIELDS and c['schema'] == 'cpu-first-fit-execution-v1', 'FIRST_FIT_MANIFEST_FIELDS')
-    need(index.get(c['id']) == item and c['mode'] == 'fast' and c['phase'] in ('fit', 'render', 'frame'), 'FIRST_FIT_MANIFEST_AUTHORITY')
-    need(c['flags'] == FLAGS and type(c['TEST_ONLY']) is bool and type(c['metadata_only']) is bool, 'FIRST_FIT_FLAGS')
-    need(Path(c['output_root']).resolve() == W / c['id'] and Path(c['evidence_root']).resolve() == E and
-         Path(c['pool_root']).resolve().parent == W / 'pools', 'FIRST_FIT_INSTANCE_SCOPE')
-    need(cleanup or c['executor_build'] == executor_closure(), 'FIRST_FIT_BUILD_CHANGED')
-    need(c['fault_point'] in TEST_FAULTS and c['fault_action'] in ('raise', 'exit') and
-         c['pause_at'] in ('', 'before_ready', 'before_compute', 'prepared') and
-         c['force_grace_seconds'] in (1, 30), 'FIRST_FIT_TEST_INSTRUCTION')
-    if c['TEST_ONLY']:
-        need(c['source_identity']['shape'] == [33, 47, 3] and c['source_identity']['dtype'] in ('uint8', 'float32') and
-             0 < c['lease_seconds'] <= 120 and 0 < c['request_seconds'] <= 120 and
-             c['prepared_clock_shift'] in (0, 7000) and c['settings']['updates'] in (1, 3, 1000), 'FIRST_FIT_SMALL_SCOPE')
-    else:
-        need(not c['metadata_only'] and c['phase'] != 'frame' and c['lease_seconds'] == 7200 and
-             c['request_seconds'] == 120 and c['prepared_clock_shift'] == 0 and c['fault_point'] == '' and
-             c['pause_at'] == '' and c['force_grace_seconds'] == 30 and c['cancel_after_updates'] == 0 and
-             c['source_identity']['dtype'] == 'uint8' and c['settings']['updates'] == 1000, 'FIRST_FIT_NATIVE_SCOPE')
-    if not cleanup:
-        for entry in c['interpreters'].values():
-            verify(entry)
-        need(c['runtime']['status'] == 'KNOWN_EXACT_RUNTIME', 'FIRST_FIT_RUNTIME_UNKNOWN')
-        verify(c['runtime']['inventory'])
-    return c
+    need(False, 'FIRST_FIT_MANIFEST_POINTER')
 
 
 def selected(*, cleanup=False):

@@ -5,14 +5,16 @@
 <p align="center"><strong>Mirror an AI-generated grade back onto your original photograph.</strong></p>
 
 <p align="center">
-  <strong>v0.1.1</strong> · Windows x64 · Free download
+  <strong>v0.1.2</strong> · Windows x64 · Free portable edition
 </p>
 
 <p align="center">
-  <strong><a href="https://pixelcraft2026.github.io/GradeMirror/grademirror.html">Website</a> · <a href="https://pixelcraft2026.github.io/GradeMirror/">Research</a></strong>
+  <strong><a href="https://pixelcraft2026.github.io/GradeMirror/grademirror-en.html">Website</a> · <a href="https://pixelcraft2026.github.io/GradeMirror/index-en.html">Research</a></strong>
 </p>
 
 <p align="center">
+  <a href="#whats-new-in-v012">What’s new</a> ·
+  <a href="#gpu-timings">Timings</a> ·
   <a href="#download-and-launch">Download and launch</a> ·
   <a href="#make-your-first-match">Quick start</a> ·
   <a href="#fast-and-fine">Fast and Fine</a> ·
@@ -50,18 +52,55 @@ Switch between the original and the draft to check that the ridgeline, prominent
 
 **Generate the reference with Doubao.** The same workflow also works with Doubao image generation. A Doubao watermark has no noticeable effect on the overall grade in Fast mode. Fine mode uses local color differences from the reference, so the watermark interferes with the correction in that area. Use a watermark-free draft of the same scene for Fine mode.
 
+## What’s new in v0.1.2
+
+**Both GPU editions took about 33 seconds to match and export a 26 MP, 16-bit TIFF in Fast mode.** That’s the median in development tests on an RTX 3070 Ti. [See the test setup and release timings](#gpu-timings)
+
+- **Shorter waits.** When memory permits, GPU processing and preview start in parallel. The training loop does less repeated work, and TIFF export uses fewer reads and writes. Fast still trains for 1,000 steps and checks the exported file.
+- **More GPU options.** Standard includes CUDA 13.0 kernels for the RTX 50 series. Compatibility keeps CUDA 12.4 for GTX 10 cards and older GPU recipes.
+- **Long export paths.** Shorter temporary filenames and internal paths reduce failures in deeply nested folders. Your chosen filename and overwrite protection stay intact. Windows path limits still apply.
+- **Startup and recovery.** GradeMirror checks the paths and signatures of newer driver components and retries brief file locks during startup. You can keep earlier versions in separate folders.
+
+[Full release notes](docs/RELEASE-v0.1.2.en.md) · [Known issues](docs/KNOWN-ISSUES.en.md)
+
+## GPU timings
+
+| Edition | Mode | Optimized development build · median of 3 | Release build · 1 run |
+|---|---|---:|---:|
+| Standard | Fast | **33.19 s** | **34.16 s** |
+| Compatibility | Fast | **33.41 s** | **38.11 s** |
+| Standard | Fine | 79.74 s | 91.61 s |
+| Compatibility | Fine | 68.85 s | 87.14 s |
+
+We tested on Windows 10 with an RTX 3070 Ti (8 GB) and driver 621.47. Each run used the same **4160 × 6240 16-bit RGB TIFF** and 1024 × 1536 PNG reference, with strength set to 72%. The output was a full-resolution 16-bit TIFF.
+
+We timed each mode separately from compute session startup through export, including fitting, rendering and writing the file. Queue time, project creation and a separate device planning step were excluded. Disk speed, cache state and background activity vary between runs. For this pair, all four release outputs matched the development results pixel for pixel when compared within the same runtime and mode.
+
+<details>
+<summary>How long might a CPU match take?</summary>
+
+In an earlier development test, a Core i5-12600K using four threads took about 9 min 36 s for Fast or 24 min 05 s for Fast followed by Fine on a 4000 × 6000 photo. That test included preview, JPEG export and readback. We have no comparable v0.1.2 CPU timing for the TIFF above, so these figures cannot establish a speedup ratio.
+
+</details>
+
 ## Download and launch
 
-[GradeMirror v0.1.1](https://github.com/PixelCraft2026/GradeMirror/releases/tag/v0.1.1) is available for Windows x64.
+Before downloading, read and accept the [Microsoft runtime terms](docs/MSVC-RECIPIENT-TERMS.en.md) for all editions. Both parts of either GPU edition also require acceptance of the [NVIDIA terms](docs/NVIDIA-RECIPIENT-TERMS.en.md). These terms apply to the respective components. Keep the notices with the application.
 
-**GeForce RTX 50 series** users should download the [CPU edition](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Windows-CPU.zip). Version 0.1.1 does not support GPU acceleration on these cards.
+| Windows x64 edition | When to choose it | Minimum NVIDIA driver | Download |
+|---|---|---|---|
+| **GPU Standard** | RTX 50, 40, 30 or 20 series, or GTX 16 | **580.00** | [Part 1](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.2/GradeMirror-0.1.2-Windows-Standard-1.zip) + [Part 2](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.2/GradeMirror-0.1.2-Windows-Standard-2.zip) |
+| **GPU Compatibility** | GTX 10, older supported drivers or CUDA 12.4 recipes. Use Standard for RTX 50 | **551.61** | [Part 1](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.2/GradeMirror-0.1.2-Windows-Compatibility-1.zip) + [Part 2](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.2/GradeMirror-0.1.2-Windows-Compatibility-2.zip) |
+| **CPU** | No compatible NVIDIA card, or CPU-only processing | None | [Full ZIP](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.2/GradeMirror-0.1.2-Windows-CPU.zip) |
 
-| Device | Download | Launch |
-|---|---|---|
-| CPU | [CPU portable edition](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Windows-CPU.zip) | Extract the whole ZIP and open `GradeMirror.exe` inside `GradeMirror-CPU`. |
-| Compatible NVIDIA GPU | [GPU part 1](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Windows-GPU-1.zip) + [GPU part 2](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Windows-GPU-2.zip) | Use **Extract All** on both ZIPs, choose the same parent directory both times, then open `GradeMirror.exe` from the resulting `GradeMirror-GPU` folder. |
+**Choose one row.** For a GPU edition, download both ZIPs in that row and extract each to **the same new parent folder**. Open the merged folder and double-click `GradeMirror.exe`. CPU needs one ZIP. Keep editions and versions in separate folders. You can run the app without installing Python or the CUDA Toolkit.
 
-Both editions include their runtimes. The GPU edition also requires a compatible NVIDIA driver. Review the applicable component terms before downloading. [Download guide](docs/DOWNLOAD.en.md) · [Release notes and SHA-256](docs/RELEASE-v0.1.1.md) · [Microsoft component terms](docs/MSVC-RECIPIENT-TERMS.en.md) · [NVIDIA component terms](docs/NVIDIA-RECIPIENT-TERMS.en.md)
+The driver minimum is one check. GPU architecture, available VRAM and system memory also matter. Hardware tests on RTX 50 and GTX 10 cards are still pending. To replay older CUDA 12.4 recipes, open a project copy with Compatibility on supported hardware or use the original application. Refitting with a different runtime can produce small local color differences.
+
+[All assets](https://github.com/PixelCraft2026/GradeMirror/releases/tag/v0.1.2) · [SHA-256 checksums](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.2/SHA256SUMS.txt) · [Extraction and upgrades](docs/DOWNLOAD.en.md) · [Component notices](docs/THIRD-PARTY.en.md)
+
+<details>
+<summary>Earlier changes in v0.1.1</summary>
 
 ### What changed from v0.1.0 to v0.1.1?
 
@@ -70,18 +109,7 @@ Both editions include their runtimes. The GPU edition also requires a compatible
 - **Image pairing and project saves.** GradeMirror now accepts a one-pixel rounding difference when a reference is resized. Shorter temporary filenames help prevent long paths from interrupting project saves.
 - **Interface and compatibility.** Match strength and JPEG quality values now display correctly at high display scaling. This release improves Windows component detection, CPU job checks and GPU worker isolation. A retest with Nahimic on the affected PC is still pending.
 
-### Choosing CPU or GPU
-
-Choose the CPU edition if you lack a compatible NVIDIA GPU or only process photos occasionally and can allow more time. Choose the GPU edition if you have a compatible NVIDIA card and regularly work with high-resolution originals or use Fine mode.
-
-This is a single comparison from development on the same machine and the same **24 MP** photograph (4000 × 6000), using a **Core i5-12600K (4 threads)** for the CPU route and an **RTX 3070 Ti (8 GB)** for the GPU route.
-
-| Operation | CPU | NVIDIA GPU |
-|---|---:|---:|
-| First Fast match | About 9 min 36 s | About 1 min 10 s |
-| Fast followed by Fine (total for both steps) | About 24 min 05 s | About 2 min 43 s |
-
-The measurements include processing, previews, JPEG export, and readback. The second row adds the measured times for the separate Fast and Fine operations. Actual times vary with image dimensions, hardware, and system load.
+</details>
 
 ## Make your first match
 
@@ -183,10 +211,10 @@ In a small set of preliminary tests on tasks such as color matching and white ba
 >
 > This is a summary; the complete conditions are in the [AGPL license](LICENSE). If you need different license terms, please open an issue to discuss separate licensing for rights the project owner can grant. Third-party components and brand assets have their own applicable terms; see [NOTICE](NOTICE) and [third-party materials](docs/THIRD-PARTY.en.md).
 
-The application code lives in [`engineering/source/src/grademirror/`](engineering/source/src/grademirror/). The [build guide](docs/BUILD.en.md) covers pinned dependencies and packaging. The [complete source and third-party materials ZIP](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Source-and-ThirdParty.zip) includes the matching engineering source, third-party source archives, notices and instructions for building the Qt libraries.
+The application code lives in [`engineering/source/src/grademirror/`](engineering/source/src/grademirror/). The [build guide](docs/BUILD.en.md) covers pinned dependencies and packaging. The [complete source and third-party materials ZIP](https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.2/GradeMirror-0.1.2-Source-and-ThirdParty.zip) includes the matching engineering source, third-party source archives, notices and instructions for building the Qt libraries.
 
 
-When reporting a problem, include the app version, CPU or GPU edition, Windows version and steps to reproduce it. You can export a diagnostic log from **Help**. Remove private paths or photographs before sharing. [GitHub Issues](https://github.com/PixelCraft2026/GradeMirror/issues)
+When reporting a problem, include the app version, edition (Standard, Compatibility or CPU), Windows version and steps to reproduce it. You can export a diagnostic log from **Help**. Remove private paths or photographs before sharing. [GitHub Issues](https://github.com/PixelCraft2026/GradeMirror/issues)
 
 ## Support GradeMirror
 

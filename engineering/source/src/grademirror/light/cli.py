@@ -440,7 +440,7 @@ def main(argv):
                 verified=True
             overview=backend.device_overview()
             detection=overview["device"]
-            value=dict(version=rt.VERSION,edition=manifest().get("edition"),
+            value=dict(version=rt.VERSION,channel=manifest()["channel"],edition=manifest().get("edition"),
                        architecture=architecture(),windows_build=sys.getwindowsversion().build,
                        binary_trust=check_loaded(),runtime_verified=verified,device_detection=detection,
                        memory=overview["memory"],preference=overview["preference"],cpu=overview["cpu"],

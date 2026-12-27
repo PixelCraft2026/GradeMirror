@@ -11,23 +11,23 @@ import uuid
 
 from ..common import atomic_json, reject_reparse, sha_file, strict_load, writable_path
 from ..cpu_replay.contract import binding, digest, need, verify
-from . import portable
+from . import portable, gpu_bundle
 
 ROOT = Path(__file__).resolve().parents[3]
-VERSION = "0.1.1"
+VERSION = "0.1.2"
 # Preserve the schema version of saved execution plans across distribution releases.
 PLAN_VERSION = "0.1.0-preview.29"
 BUNDLED = "runtime" if portable.enabled() else ".runtime/gm059-v1"
 ENTRY = ROOT / "tools/gm066_entry.py"
 SCHEMA = "gm066-environment-v1"
-EXTERNAL = ("cpu", "cu124", "solver")
+EXTERNAL = ("cpu", gpu_bundle.ROLE, "solver")
 SCOPES = {
     "owner": ("control", "gm003_session_owner.py"),
     "host": ("io", "gm003_session_host.py"),
     "headers": ("io", "gm_photo_probe.py"),
-    "gpu": ("cu124", "gm003_compute_worker.py"),
+    "gpu": (gpu_bundle.ROLE, "gm003_compute_worker.py"),
     "solver": ("solver", "gm008_solver_worker.py"),
-    "mixed": ("cu124", "gm023_compute_worker.py"),
+    "mixed": (gpu_bundle.ROLE, "gm023_compute_worker.py"),
     "cpu_owner": ("control", "gm065_entry.py"),
     "cpu_host": ("io", "gm065_entry.py"),
     "cpu_fit": ("numeric", "gm065_entry.py"),
@@ -54,7 +54,8 @@ def application():
 def data_root():
     path = Path(os.environ.get("LOCALAPPDATA", ""))
     need(path.is_absolute(), "LIGHT_LOCALAPPDATA_REQUIRED")
-    path = writable_path(path / "GradeMirror" / "LightPreview")
+    slot = "CPU" if portable.enabled() and not (ROOT / "workers" / gpu_bundle.ROLE).is_dir() else gpu_bundle.ROLE
+    path = writable_path(path / "GradeMirror" / "012" / slot)
     need(not path.is_relative_to(ROOT), "LIGHT_PACKAGE_READ_ONLY")
     return path
 
@@ -113,13 +114,16 @@ def snapshot():
     descriptors = package.get("bundled_roles")
     if descriptors is None:
         return _registry()
-    expected = {"cpu", "solver"} | ({"cu124"} if package["edition"] == "gpu" else set())
+    expected = {"cpu", "solver"} | ({gpu_bundle.ROLE} if package["edition"] == "gpu" else set())
     need(package["edition"] in ("cpu", "gpu") and set(descriptors) == expected,
          "LIGHT_OFFLINE_ROLE_SET")
     rows = {}
     for profile, desc in descriptors.items():
         need(desc["profile"] == profile and desc["lock"] == lock(profile)["lock_sha256"],
              "LIGHT_OFFLINE_ROLE_LOCK")
+        if profile == gpu_bundle.ROLE:
+            need(tuple(desc["compiled_architectures"]) == gpu_bundle.ARCHES and
+                 desc["versions"]["torch"] == gpu_bundle.TORCH, "LIGHT_GPU_BUNDLE_CHANGED")
         prefix = f"{BUNDLED}/{profile}/"
         expected_exe = bundle_exe(profile).relative_to(ROOT).as_posix()
         need(desc["exe"] == expected_exe and all(
@@ -138,9 +142,9 @@ def snapshot():
         rows[profile] = dict(desc, exe=str(ROOT / desc["exe"]),
                              identity=[absolute_record(name) for name in desc["identity"]],
                              files=[absolute_record(name) for name in desc["files"]],
-                             gpu=dict(available=True, cuda="12.4",
+                             gpu=dict(available=True, minimum_driver="%d.%02d" % gpu_bundle.MIN_DRIVER, cuda=gpu_bundle.CUDA,
                                       compiled_architectures=desc["compiled_architectures"],
-                                      status="BUNDLED_DRIVER_NOT_CHECKED") if profile == "cu124" else None)
+                                      status="BUNDLED_DRIVER_NOT_CHECKED") if profile == gpu_bundle.ROLE else None)
     return rows
 
 
@@ -163,39 +167,155 @@ def scope(value, *, before_science=None):
         _active.reset(token)
 
 
-def verify_role(row, profile, *, full=False):
+def verify_role(row, profile, *, full=False, fast_inventory=False, timings=None):
     need(row["profile"] == profile and row["lock"] == lock(profile)["lock_sha256"], "LIGHT_PROFILE_RESELECT")
     for record in row["identity"]:
         verify(record)
     if full:
-        _verify_files(row["files"])
+        if fast_inventory and profile == gpu_bundle.ROLE and portable.enabled():
+            _verify_fast_inventory(row["files"], timings)
+        else:
+            _verify_files(row["files"])
     return Path(row["exe"])
 
 
-def _verify_batch(batch):
-    reject_reparse(batch[0][0].parent)
-    for path, record in batch:
-        info = path.stat(follow_symlinks=False)
+def _check_directory_batch(directories):
+    # Keep exact spellings, including case. Never reuse a check across batches.
+    for directory in directories:
+        info = os.lstat(directory)
+        if info.st_file_attributes & 0x400:
+            from ..common import GMError
+            raise GMError("REPARSE_PATH", directory, 3)
+        need(stat.S_ISDIR(info.st_mode), "LIGHT_EXTERNAL_FILE_CHANGED", os.path.basename(directory))
+
+
+def _directory_chain(batch):
+    paths = {}
+    for parent in dict.fromkeys(os.path.dirname(r["path"]) for r in batch):
+        current = parent
+        while current not in paths:
+            paths[current] = None
+            ancestor = os.path.dirname(current)
+            if ancestor == current:
+                break
+            current = ancestor
+    return tuple(sorted(paths, key=len))
+
+
+def _stream_sha256(stream, expected_size):
+    # One reusable buffer per active reader. Read through EOF, including any
+    # data appended after lstat. No file mapping or persistent digest cache.
+    import hashlib
+    data = memoryview(bytearray(1024**2))
+    digest = hashlib.sha256()
+    read_seconds = hash_seconds = 0.0
+    total = 0
+    while True:
+        t = time.perf_counter()
+        length = stream.readinto(data)
+        now = time.perf_counter()
+        read_seconds += now - t
+        if length == 0:
+            break
+        total += length
+        need(total <= expected_size, "LIGHT_EXTERNAL_FILE_CHANGED")
+        digest.update(data[:length])
+        hash_seconds += time.perf_counter() - now
+    need(total == expected_size, "LIGHT_EXTERNAL_FILE_CHANGED")
+    return digest.hexdigest(), read_seconds, hash_seconds
+
+
+def _verify_batch(parent, batch, *, measured=False):
+    import hashlib
+    if measured:
+        directories = _directory_chain(batch)
+        _check_directory_batch(directories)
+        read_seconds = hash_seconds = open_seconds = 0.0
+    else:
+        reject_reparse(parent)
+    for record in batch:
+        path = record["path"]
+        info = os.lstat(path)
+        size = record["bytes"]
         need(not info.st_file_attributes & 0x400 and stat.S_ISREG(info.st_mode)
-             and info.st_size == record["bytes"] and sha_file(path) == record["sha256"],
-             "LIGHT_EXTERNAL_FILE_CHANGED", path.name)
+             and info.st_size == size, "LIGHT_EXTERNAL_FILE_CHANGED", os.path.basename(path))
+        if measured:
+            opened = time.perf_counter()
+        with open(path, "rb", buffering=0) as stream:
+            if measured:
+                open_seconds += time.perf_counter() - opened
+            if size < 1024**2:
+                if measured:
+                    started = time.perf_counter()
+                data = stream.read(size + 1)
+                need(len(data) == size, "LIGHT_EXTERNAL_FILE_CHANGED", os.path.basename(path))
+                if measured:
+                    now = time.perf_counter()
+                    read_seconds += now - started
+                actual = hashlib.sha256(data).hexdigest()
+                if measured:
+                    hash_seconds += time.perf_counter() - now
+            elif measured:
+                actual, read_seconds, hash_seconds = _stream_sha256(stream, size)
+            else:
+                actual = hashlib.file_digest(stream, "sha256").hexdigest()
+        need(actual == record["sha256"], "LIGHT_EXTERNAL_FILE_CHANGED", os.path.basename(path))
+    if measured:
+        _check_directory_batch(reversed(directories))
+        return time.perf_counter(), open_seconds, read_seconds, hash_seconds
+    reject_reparse(parent)
+
+
+def _verify_fast_inventory(records, timings):
+    """Check every byte. Share ancestor probes only inside one bounded batch."""
+    from concurrent.futures import ThreadPoolExecutor
+    large, small = [], []
+    for record in records:
+        (large if record["bytes"] >= 1024**2 else small).append(record)
+    large.sort(key=lambda item: -item["bytes"])
+    small.sort(key=lambda item: item["path"])
+    cpus = os.cpu_count() or 1
+    started = time.perf_counter()
+    # Separate queues so long DLLs never block the small files. A single
+    # barrier still precedes attach_external and the first numerical import.
+    with ThreadPoolExecutor(max_workers=min(6, cpus)) as hashes, \
+            ThreadPoolExecutor(max_workers=min(10, cpus)) as reads:
+        jobs = {
+            "large": [hashes.submit(_verify_batch, None, [item], measured=True) for item in large],
+            "small": [reads.submit(_verify_batch, None, small[i:i+32], measured=True)
+                      for i in range(0, len(small), 32)],
+        }
+        for kind, queue in jobs.items():
+            results = [job.result() for job in queue]
+            if results and timings is not None:
+                end, opened, read, hashed = zip(*results)
+                timings[kind + "_wall"] = max(end) - started
+                timings[kind + "_open_sum"] = sum(opened)
+                timings[kind + "_read_sum"] = sum(read)
+                timings[kind + "_sha256_sum"] = sum(hashed)
 
 
 def _verify_files(records):
-    # Each call still checks every byte. Batch by parent and give large
-    # libraries their own batch so one worker need not hash all of CUDA.
+    # Separate queues keep the many small file opens moving while CUDA
+    # libraries are hashed. Complete both barriers before importing code.
     from concurrent.futures import ThreadPoolExecutor
-    batches = []
+    small = {}
+    large = []
     for record in records:
-        path = Path(record["path"])
-        if (not batches or path.parent != batches[-1][0][0].parent or
-                record["bytes"] >= 16 * 1024**2 or batches[-1][-1][1]["bytes"] >= 16 * 1024**2):
-            batches.append([])
-        batches[-1].append((path, record))
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        # Consume in manifest order and join before importing any module.
-        for _ in pool.map(_verify_batch, batches):
-            pass
+        parent = os.path.dirname(record["path"])
+        if record["bytes"] >= 1024**2:
+            large.append((Path(parent), [record]))
+        else:
+            small.setdefault(parent, []).append(record)
+    large.sort(key=lambda item: -item[1][0]["bytes"])
+    count = min(6 if large and large[0][1][0]["bytes"] >= 384 * 1024**2 else 4, os.cpu_count() or 1)
+    with ThreadPoolExecutor(max_workers=count) as reads, ThreadPoolExecutor(max_workers=count) as hashes:
+        jobs = [hashes.submit(_verify_batch, parent, batch) for parent, batch in large]
+        for parent, group in small.items():
+            for offset in range(0, len(group), 64):
+                jobs.append(reads.submit(_verify_batch, Path(parent), group[offset:offset+64]))
+        for job in jobs:
+            job.result()
 
 
 def cpu_native_scratch(scratch):
@@ -233,6 +353,22 @@ def worker(role, args, scratch, *, value=None):
     return argv,launch_env(exe, scratch, gpu=gpu, device=capability.get("device"))
 
 
+def portable_gpu_console_free():
+    """Only protocol workers in the portable GPU edition, never user shells."""
+    return (os.name == "nt" and portable.enabled() and gpu_bundle.ROLE in ("cu124", "cu128", "cu130")
+            and (ROOT / "workers" / gpu_bundle.ROLE).is_dir())
+
+
+def fast_worker_profile():
+    value = operation()
+    if (value and value.get("quality") == "fast" and value.get("operation") == "fit"
+            and value.get("selection", {}).get("backend") == "gpu"
+            and value.get("numeric_profile") == gpu_bundle.ROLE and not value.get("validation_evidence")
+            and portable_gpu_console_free()):
+        return "detached"
+    return "default"
+
+
 def headers_scope():
     return operation() or (dict(environment={}, plan_path=None) if application() else None)
 
@@ -260,7 +396,7 @@ def prepare_probe(exe, profile):
     job = OwnedJob(6*1024**3)
     try:
         job.spawn(portable.argv(exe, ENTRY, "probe", profile, work, external=True),
-                  str(ROOT),launch_env(exe,work,gpu=profile=="cu124"))
+                  str(ROOT),launch_env(exe,work,gpu=profile==gpu_bundle.ROLE))
         receipt = wait(job,work,timeout=120)
         result = strict_load(work / "result.json")
         need(receipt["exit_code"] == 0 and result["status"] == "READY", "LIGHT_ENVIRONMENT_REFUSED",
@@ -357,7 +493,7 @@ def probe(profile):
     for name in module_names:
         loaded=import_module(name)
         need(str(Path(loaded.__file__).resolve()) in files,"LIGHT_IMPORT_ORIGIN",name)
-    if profile=="cu124":
+    if profile==gpu_bundle.ROLE:
         import torch
         available=torch.cuda.is_available()
         count=torch.cuda.device_count() if available else 0
@@ -372,7 +508,7 @@ def probe(profile):
         gpu=dict(available=available and count==1 and supported, cuda=torch.version.cuda,
                  count=count, compute_capability=capability, compiled_architectures=compiled,
                  reason=None if supported else "NVIDIA_DEVICE_OR_COMPILED_ARCH_UNQUALIFIED")
-        need(gpu["cuda"]=="12.4", "LIGHT_CUDA_BUILD")
+        need(gpu["cuda"]==gpu_bundle.CUDA, "LIGHT_CUDA_BUILD")
     native = {str(p.resolve()):binding(p) for p in identity}
     for dll in (*base.glob("*.dll"),*(base/"DLLs").glob("*.pyd"),*(base/"DLLs").glob("*.dll")):
         native[str(dll.resolve())]=binding(dll)
@@ -398,7 +534,7 @@ def probe_bundled(row, profile):
     if profile != "solver":
         import torch
         cuda = torch.version.cuda
-        need(cuda == ("12.4" if profile == "cu124" else None), "LIGHT_CUDA_BUILD")
+        need(cuda == (gpu_bundle.CUDA if profile == gpu_bundle.ROLE else None), "LIGHT_CUDA_BUILD")
     check_loaded()
     return row
 
@@ -436,4 +572,77 @@ def saved_plan_reference(record, *, plan_id, client):
     ref = value["reference"]
     return dict(header={k: ref[k] for k in ("width", "height", "bits")}, sha256=ref["sha256"])
 
+
+@contextmanager
+def verified_imports(profile, allowed, enabled):
+    """Use this worker's pinned bytecode only during imports, after full verification."""
+    if not enabled or not portable.enabled() or profile not in (gpu_bundle.ROLE, "io"):
+        yield
+        return
+    from .system import packaged
+    import _imp
+    import importlib.machinery
+    import importlib.util
+    import marshal
+    import hashlib
+    import types
+    kind = "io" if profile == "io" else "gpu"
+    prefixes = ("numpy", "PIL", "tifffile", "imagecodecs") if kind == "io" else ("torch", "numpy")
+    spec = portable.state().finder.index[kind + "_imports"]
+    need(spec["role"] == profile and spec["magic"] == importlib.util.MAGIC_NUMBER.hex(),
+         "LIGHT_GPU_BUNDLE_CHANGED")
+    archive = packaged(ROOT / ("runtime/grademirror-" + kind + "-imports.bin"))
+    need(archive.stat().st_size == spec["bytes"] <= 32 * 1024**2, "LIGHT_PACKAGE_MEMBER_CHANGED")
+    payload = archive.read_bytes()
+    need(len(payload) == spec["bytes"] and hashlib.sha256(payload).hexdigest() == spec["sha256"],
+         "LIGHT_PACKAGE_MEMBER_CHANGED")
+    modules = marshal.loads(payload)
+    del payload
+    site = ROOT / BUNDLED / profile / "Lib/site-packages"
+    records = {}
+    if kind == "io":
+        from .system import manifest
+        # Header processes have no numeric role inventory. Verify each
+        # corresponding loose module against the package before importing.
+        files = manifest()["files"]
+        allowed = {}
+        for rel, sha, code in modules.values():
+            path = site / rel
+            need(path.is_relative_to(site) and ".." not in Path(rel).parts, "LIGHT_PACKAGE_PATH")
+            record = files.get(path.relative_to(ROOT).as_posix())
+            need(record and record["sha256"] == sha, "LIGHT_EXTERNAL_ORIGIN")
+            allowed[str(path)] = dict(record, path=str(path))
+        _verify_files(list(allowed.values()))
+    for name, (rel, sha, code) in modules.items():
+        stem = name.replace(".", "/")
+        path = str(site / rel)
+        need(name.split(".")[0] in prefixes and rel in (stem+".py", stem+"/__init__.py")
+             and isinstance(code, types.CodeType) and code.co_filename == rel
+             and path in allowed and allowed[path]["sha256"] == sha, "LIGHT_EXTERNAL_ORIGIN", name)
+        records[name] = dict(path=rel, sha256=sha)
+        _imp._fix_co_filename(code, path)
+    need(len(records) == spec["modules"] and digest(dict(role=profile, modules=records)) == spec["sources"],
+         "LIGHT_GPU_BUNDLE_CHANGED")
+
+    class VerifiedSource(importlib.machinery.SourceFileLoader):
+        def get_code(self, fullname):
+            return self.bytecode
+
+    class Finder:
+        def find_spec(self, fullname, path=None, target=None):
+            member = modules.get(fullname)
+            if member is None:
+                return None
+            filename = str(site / member[0])
+            loader = VerifiedSource(fullname, filename)
+            loader.bytecode = member[2]
+            return importlib.util.spec_from_file_location(fullname, filename, loader=loader)
+
+    finder = Finder()
+    sys.meta_path.insert(0, finder)
+    try:
+        yield
+    finally:
+        sys.meta_path.remove(finder)
+        modules.clear()
 

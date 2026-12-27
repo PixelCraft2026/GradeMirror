@@ -80,13 +80,34 @@ def component():
  need(v['relative_root']=='13.60' and v['entry']==EXPECTED_ENTRY and v['script']==EXPECTED_SCRIPT,'COMPONENT_ROLE')
  base=p.parent/'13.60'
  seen=set()
+ entries=[]
  for x in v['files']:
   name=x['path'];parts=name.split('/')
   need(len(parts)>1 and parts[0]=='exiftool-13.60_64' and all(a not in ('','.','..') and not a.endswith(('.',' ')) for a in parts) and chr(92) not in name and ':' not in name and name.casefold() not in seen,'COMPONENT_MEMBER')
   seen.add(name.casefold())
-  f=base/name;reject_reparse(f)
-  need(f.is_file() and f.stat().st_size==x['bytes'] and _hash(f)==x['sha256'],'COMPONENT_CHANGED')
+  entries.append((base/name,x))
  need({v['entry'].casefold(),v['script'].casefold()}<=seen,'COMPONENT_ROLE')
+ # Verify every entry on every use. Check paths first, then join all
+ # content checks before handing the caller a usable component.
+ import stat
+ # Check each parent chain at both ends of a short contiguous batch.
+ # Every file still gets its own no-follow stat and fresh SHA-256.
+ batches=[]
+ for f,x in entries:
+  if not batches or batches[-1][0][0].parent!=f.parent or len(batches[-1])>=24:
+   batches.append([])
+  batches[-1].append((f,x))
+ def verify(batch):
+  parent=batch[0][0].parent
+  reject_reparse(parent)
+  for f,x in batch:
+   info=f.lstat()
+   need(not info.st_file_attributes&0x400 and stat.S_ISREG(info.st_mode)
+        and info.st_size==x['bytes'] and _hash(f)==x['sha256'],'COMPONENT_CHANGED')
+  reject_reparse(parent)
+ from concurrent.futures import ThreadPoolExecutor
+ with ThreadPoolExecutor(max_workers=min(4,os.cpu_count() or 1)) as pool:
+  for _ in pool.map(verify,batches):pass
  return v,base
 
 def policy_for_export_key(source, source_sha256, *, prior=None, requested=None):
@@ -102,7 +123,11 @@ def policy_for_export_key(source, source_sha256, *, prior=None, requested=None):
 
 
 def policy_request(source,source_sha256,*,policy=None):
- s=inspect_source(source);need(s['source_file_sha256']==source_sha256,'SOURCE_IDENTITY');v,_=component()
+ return _policy_for_verified_source(inspect_source(source),source_sha256,policy)
+
+
+def _policy_for_verified_source(s,source_sha256,policy):
+ need(s['source_file_sha256']==source_sha256,'SOURCE_IDENTITY');component()
  result={k:s[k] for k in ('metadata_policy_id','normalization_rule','source_exif_state','source_exif_sha256','source_exif_semantic_sha256')}|dict(metadata_component_sha256=digest((ROOT/'tools/vendor/exiftool/component.json').read_bytes()))
  from .export_thumbnail import POLICY as NEW_POLICY,RULE as NEW_RULE,THUMBNAIL_POLICY
  from .export_tiff_compact import POLICY as COMPACT_POLICY,RULE as COMPACT_RULE
@@ -388,9 +413,17 @@ def _tiff_preserve(source,target,check=None,*,compact=False,encoded=None):
  return dict(method='compact-tiff-metadata-v1' if plan['mode']=='relocated-standard-metadata-v1' else 'private-tiff-conservative-preservation-v2',mode=plan['mode'],final_bytes=plan['final_bytes'],source_image_bytes=plan['source_image_bytes'],source_image_bytes_omitted=plan['source_image_bytes_omitted'],source_copied_bytes=plan['source_copied_bytes'],source_preserved_bytes=plan['source_preserved_bytes'],source_preserved_ranges=plan['source_preserved_ranges'],allowed_source_header_update=plan['allowed_source_header_update'],conservative_reason=plan['conservative_reason'],appended_bytes=plan['appended_bytes'],fixed_private_verified_bytes=verified,opaque_private_relocations=0,standard_metadata_relocated=plan['mode']=='relocated-standard-metadata-v1',private_relocation_blockers=plan['private_relocation_blockers'],fixed_offset_extent=plan['fixed_offset_extent'],source_reduced_ifd=source_layout['reduced'],classic_offset_limit=0xffffffff)
 
 
-def apply(source,target,expected,width,height,check=None,progress=None):
- source=Path(source);target=Path(target);before=_identity(source);s=inspect_source(source)
- need(policy_request(source,before['sha256'],policy=expected.get('metadata_policy_id'))==expected,'POLICY_CHANGED')
+def _source_for_apply(source,expected):
+ source=Path(source);before=_identity(source);s=inspect_source(source)
+ need(_policy_for_verified_source(s,before["sha256"],expected.get("metadata_policy_id"))==expected,"POLICY_CHANGED")
+ return before,s
+
+
+def apply(source,target,expected,width,height,check=None,progress=None,*,pending=None,ready=None):
+ source=Path(source);target=Path(target)
+ before,s=_source_for_apply(source,expected) if pending is None else pending.result()
+ # Re-bind after the writer returns, including when the reads overlapped.
+ need(_identity(source)==before and s["source_file_sha256"]==before["sha256"],"SOURCE_CHANGED")
  if progress:progress('保留原图 EXIF')
  if check:check()
  from .export_thumbnail import POLICY as NEW_POLICY,THUMBNAIL_POLICY,remove_source_thumbnail
@@ -408,7 +441,18 @@ def apply(source,target,expected,width,height,check=None,progress=None):
   _block_write(target,out_kind,normalized,width,height)
  if progress:progress('校验导出文件')
  if check:check()
- after=image_stream_proof(target);need(pixel_before==after,'IMAGE_OR_ICC_CHANGED');out=inspect_source(target)
+ if ready is not None:
+  need(out_kind=="tiff","TIFF_CROSS_FORMAT_UNPROVEN")
+  ready()
+ if pending is not None:
+  from concurrent.futures import ThreadPoolExecutor
+  with ThreadPoolExecutor(max_workers=1) as pool:
+   pixels=pool.submit(image_stream_proof,target)
+   out=inspect_source(target)
+   after=pixels.result()
+ else:
+  after=image_stream_proof(target);out=inspect_source(target)
+ need(pixel_before==after,'IMAGE_OR_ICC_CHANGED')
  if kind=='tiff':
   if not compact:need(s['rows']==out['rows'],'TIFF_METADATA_CHANGED')
  elif raw is not None:

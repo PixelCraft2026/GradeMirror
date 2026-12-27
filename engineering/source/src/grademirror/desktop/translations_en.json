@@ -504,5 +504,14 @@
   "＋\n\n选择调色参考\n或将照片拖入这里": "＋\n\nChoose reference\nor drop a photo here",
   "：当前 {0:.2f} GiB（{1} MiB），需 {2:.2f} GiB（{3} MiB）": ": available {0:.2f} GiB ({1} MiB), required {2:.2f} GiB ({3} MiB)",
   "；": "; ",
-  "；请另建 R0 工程重新仿色": "; create a new R0 project to match again"
+  "；请另建 R0 工程重新仿色": "; create a new R0 project to match again",
+  "标准版需要驱动 580.00 或更高版本。旧卡可试 GPU 兼容版，RTX 50 请更新驱动。": "Standard requires driver 580.00 or later. Try Compatibility for older GPUs. Update the driver on RTX 50.",
+  "此显卡不支持标准版。GTX 10 请下载 GPU 兼容版，其他设备可选 CPU 版。": "Unsupported by Standard. Use GPU Compatibility for GTX 10 or CPU for other devices.",
+  "兼容版需要驱动 551.61 或更高版本。也可使用 CPU 版。": "Compatibility requires driver 551.61 or newer. CPU is also available.",
+  "此显卡不支持兼容版。RTX 50 请下载 GPU 标准版，其他设备可选 CPU 版。": "Unsupported by Compatibility. Use GPU Standard for RTX 50 or CPU for other devices.",
+  "混合模式（仅精细）": "Hybrid (Fine only)",
+  "请保留原工程，用创建配方的版本和版型打开副本。旧版 GPU 工程请先试 GPU 兼容版。": "Keep the original project. Open a copy with the version and edition that created it. For older GPU projects try GPU Compatibility first.",
+  "GPU 标准版": "GPU Standard",
+  "GPU 兼容版": "GPU Compatibility",
+  "混合模式仅支持新的精细仿色及其回放。快速模式请选择自动、NVIDIA 或 CPU。": "Hybrid supports a new Fine match and its replay. Select Auto, NVIDIA or CPU for Fast."
 }

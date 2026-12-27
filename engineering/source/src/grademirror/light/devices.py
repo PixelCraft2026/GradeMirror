@@ -1,10 +1,11 @@
-"""Signed driver-query results for the offline cu124 profile."""
+"""Signed driver-query results for the offline GPU profile."""
 import csv
 import os
 import re
 import subprocess
 
 from ..common import GMError
+from . import gpu_bundle as bundle
 
 
 def present_nvidia():
@@ -54,7 +55,7 @@ def present_nvidia():
         close(handle)
 
 
-def parse_devices(raw, compiled):
+def parse_devices(raw, compiled, *, rejected=None):
     native = {divmod(int(tag[3:]), 10) for tag in compiled if re.fullmatch(r"sm_[0-9]+", tag)}
     seen, result = set(), []
     for values in csv.reader(raw.splitlines(), skipinitialspace=True, strict=True):
@@ -68,8 +69,15 @@ def parse_devices(raw, compiled):
         if not 0 <= free <= total or total <= 0 or index < 0:
             raise ValueError("Invalid NVIDIA memory sample")
         seen.add(uuid.lower())
-        if tuple(map(int, driver.split("."))) >= (551, 61) and any(
-                sm_major == major and sm_minor <= minor for sm_major, sm_minor in native):
+        if not any(m == major and n <= minor for m, n in native):
+            reason = "ARCH"
+        elif tuple(map(int, driver.split("."))) < bundle.MIN_DRIVER:
+            reason = "DRIVER"
+        else:
+            reason = None
+        if reason and rejected is not None:
+            rejected.append(dict(reason=reason, capability=capability, driver=driver))
+        if not reason:
             result.append(dict(index=index, name=name, uuid=uuid, driver_version=driver,
                                compute_capability=[major, minor], free_mib=free, total_mib=total))
     return result
@@ -81,9 +89,12 @@ def snapshot(tool, role, expected=None, *, all_devices=False):
         from .runtime import windows_program_files
         env = {key: value for key, value in os.environ.items() if key.casefold() != "programfiles"}
         env["ProgramFiles"] = windows_program_files()
+        from .runtime import portable_gpu_console_free
+        from ..winproc import DETACHED_PROCESS
+        creation = DETACHED_PROCESS if portable_gpu_console_free() else subprocess.CREATE_NO_WINDOW
         completed = subprocess.run([tool, *arguments, *flags], env=env, timeout=10,
                                    capture_output=True, close_fds=True,
-                                   creationflags=subprocess.CREATE_NO_WINDOW)
+                                   creationflags=creation)
         if completed.returncode:
             detail = (completed.stderr or completed.stdout)[:2048].decode("utf8", "replace").strip()
             raise GMError("GPU_QUERY_FAILED",
@@ -93,14 +104,17 @@ def snapshot(tool, role, expected=None, *, all_devices=False):
         raw = query(["--query-gpu=index,name,uuid,driver_version,compute_cap,memory.free,memory.total"])
         if not raw.strip():
             raise ValueError("NVIDIA query returned no device records")
-        candidates = parse_devices(raw, role["gpu"]["compiled_architectures"])
+        rejected = []
+        candidates = parse_devices(raw, role["gpu"]["compiled_architectures"], rejected=rejected)
         if expected:
             keys = ("uuid", "driver_version", "compute_capability")
             candidates = [item for item in candidates if all(item[k] == expected[k] for k in keys)]
             if not candidates:
                 raise GMError("LIGHT_DEVICE_CHANGED", "NVIDIA device or driver changed.", 5)
         if not candidates:
-            raise GMError("LIGHT_NVIDIA_NO_SUPPORTED_DEVICE", "No device meets the bundled cu124 profile.", 5)
+            error = GMError("LIGHT_NVIDIA_NO_SUPPORTED_DEVICE", "GPU architecture or driver unsupported", 5)
+            error.rejected = rejected
+            raise error
         if all_devices:
             return candidates
         return min(candidates, key=lambda value: (-value["free_mib"], -value["total_mib"], value["uuid"].lower()))

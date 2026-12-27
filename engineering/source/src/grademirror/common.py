@@ -112,14 +112,15 @@ def under(path: Path, root: Path) -> bool:
 
 
 def reject_reparse(path: Path) -> None:
-    # Windows st_file_attributes includes FILE_ATTRIBUTE_REPARSE_POINT.
-    cur = path
-    while True:
-        if (cur.exists() or cur.is_symlink()) and (cur.stat(follow_symlinks=False).st_file_attributes & 0x400):
+    # lstat also detects a dangling link. Do not first follow each ancestor
+    # with exists(). An output path may contain not-yet-created components.
+    for cur in (path, *path.parents):
+        try:
+            attrs = cur.lstat().st_file_attributes
+        except (FileNotFoundError, NotADirectoryError):
+            continue
+        if attrs & 0x400:
             raise GMError("REPARSE_PATH", str(cur), 3)
-        if cur == cur.parent:
-            return
-        cur = cur.parent
 
 
 def _protected_output_leaf(leaf: str) -> bool:

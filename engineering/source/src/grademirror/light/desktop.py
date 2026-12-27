@@ -30,7 +30,12 @@ def detection_text(row):
     if state=="NO_NVIDIA":
         return tr("系统未检测到 NVIDIA 显卡 · 可按图片条件使用 CPU")
     if state=="LIGHT_NVIDIA_NO_SUPPORTED_DEVICE":
-        return tr("NVIDIA 驱动或架构不符合随包 GPU 运行时要求")
+        driver = any(r["reason"] == "DRIVER" for r in row.get("rejected", []))
+        if rt.gpu_bundle.CHANNEL == "Standard":
+            return tr("标准版需要驱动 580.00 或更高版本。旧卡可试 GPU 兼容版，RTX 50 请更新驱动。" if driver else
+                      "此显卡不支持标准版。GTX 10 请下载 GPU 兼容版，其他设备可选 CPU 版。")
+        return tr("兼容版需要驱动 551.61 或更高版本。也可使用 CPU 版。" if driver else
+                  "此显卡不支持兼容版。RTX 50 请下载 GPU 标准版，其他设备可选 CPU 版。")
     return tr("GPU 检测失败 · {0}",state)
 
 
@@ -143,7 +148,9 @@ class Workbench(MainWindow):
         mode=QComboBox()
         options=[(tr("自动"),"auto"),("CPU","cpu")]
         if manifest()["edition"]=="gpu":
-            options.append(("NVIDIA","gpu"))
+            options.extend([("NVIDIA","gpu"),(tr("混合模式（仅精细）"),"mixed")])
+            form.addRow(QLabel(str(tr("GPU 标准版" if rt.gpu_bundle.CHANNEL == "Standard" else "GPU 兼容版")) +
+                              " · PyTorch " + rt.gpu_bundle.TORCH))
         preference=self.backend.preference()
         if preference not in {value for _,value in options}:
             options.append((tr("现有偏好 · {0}",preference),preference))
@@ -247,6 +254,10 @@ class Workbench(MainWindow):
         QTimer.singleShot(0, offer)
 
     def _error(self, action, exc):
+        if getattr(exc,"code",None) in ("RECIPE_PROFILE_MISMATCH","HYBRID_IMPLEMENTATION_CHANGED",
+                                          "HYBRID_PORTABLE_IMPLEMENTATION","HYBRID_FIT_PROFILE_RUNTIME"):
+            QMessageBox.warning(self, str(action), str(tr("请保留原工程，用创建配方的版本和版型打开副本。旧版 GPU 工程请先试 GPU 兼容版。")))
+            return
         detail = getattr(exc, "diagnostics", None)
         if (not self._closing and detail and detail.get("code") == "LIGHT_DLL_TRUST_UNKNOWN"
                 and detail.get("stage") == "numeric_startup" and detail.get("role") == "gpu"):
@@ -281,6 +292,8 @@ class Workbench(MainWindow):
             reason=routing["reason"]
             if reason=="INNER_RESOURCE_CHANGED":
                 prompt.setText(str(tr("资源已变化，尚未开始处理。释放资源后可重新检测。")))
+            elif any("MIXED_OPERATION_UNQUALIFIED" in item["reasons"] for item in routing["candidates"]) and self.backend.preference()=="mixed":
+                prompt.setText(str(tr("混合模式仅支持新的精细仿色及其回放。快速模式请选择自动、NVIDIA 或 CPU。")))
             elif reason=="GPU_DETECTION_FAILED":
                 prompt.setText(str(tr("GPU 检测失败，可重检或选择合格的 CPU 路线。")))
             elif reason=="RECIPE_BACKEND_MISMATCH":
@@ -298,8 +311,6 @@ class Workbench(MainWindow):
                     lines.append(str(tr("{0} · {1} · {2}：可用 {3}，需要 {4}，差额 {5}",inner["backend"].upper(),
                                         tr(row["stage"]),tr(row["resource"]),gib(row["available"]),gib(row["required"]),gib(row["gap"]))))
             for candidate in routing["candidates"]:
-                if candidate["backend"]=="mixed":
-                    continue
                 for row in candidate["shortages"]:
                     lines.append(str(tr("{0} · {1} · {2}：可用 {3}，需要 {4}，差额 {5}",candidate["backend"].upper(),
                                         tr(row["stage"]),tr(row["resource"]),gib(row["available"]),gib(row["required"]),gib(row["gap"]))))
@@ -367,7 +378,7 @@ class Workbench(MainWindow):
         result=QLabel();result.setWordWrap(True)
         status=QLabel();status.setWordWrap(True)
         profiles=QComboBox()
-        for label,profile in (("CPU · Torch 2.5.1+cpu","cpu"),("NVIDIA · Torch 2.5.1+cu124","cu124"),
+        for label,profile in (("CPU · Torch 2.5.1+cpu","cpu"),("NVIDIA · Torch "+rt.gpu_bundle.TORCH,rt.gpu_bundle.ROLE),
                               ("P3 solver · SciPy 1.18.1","solver")):
             profiles.addItem(label,profile)
         select=QPushButton()
@@ -383,7 +394,7 @@ class Workbench(MainWindow):
                 for profile in rt.EXTERNAL:
                     row=roles.get(profile)
                     status="ENGINEERING_READY · "+row["python"] if row else "MISSING"
-                    if row and profile=="cu124" and not row["gpu"]["available"]:
+                    if row and profile==rt.gpu_bundle.ROLE and not row["gpu"]["available"]:
                         status+=" · NVIDIA_DEVICE_OR_COMPILED_ARCH_UNQUALIFIED"
                     lines.append(f"{profile}: "+status)
                 result.setText("\n".join(lines)+"\n"+(self.backend.runtime_problem or ""))
