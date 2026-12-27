@@ -9,7 +9,7 @@
   <title>GradeMirror | Bring the AI grade back to the original</title>
   <link rel="icon" href="assets/grademirror-icon.png" type="image/png">
   <link rel="stylesheet" href="grademirror.css">
-  <link rel="stylesheet" href="grademirror-showcase.css?rev=5">
+  <link rel="stylesheet" href="grademirror-showcase.css?rev=6">
   <script src="grademirror-en.js?rev=3" defer></script>
   <script src="grademirror-showcase-en.js?rev=2" defer></script>
   <link rel="stylesheet" href="pages.css">
@@ -342,20 +342,23 @@
           <p>Fine mode also solves for local coefficients and decodes or encodes images. These stages involve the host CPU. The chart shows the main compute stages.</p>
         </div>
         <div class="gm-compute-notes">
-          <p><strong>CPU and GPU builds</strong> Both run locally. Choose CPU if you lack a compatible NVIDIA GPU. If you regularly work on large photos or use Fine mode, consider the GPU build. Auto prioritizes a compatible NVIDIA route that passes the checks. If resources are tight, follow the prompts to recheck or choose an available CPU route.</p>
-          <p><strong>Manual backend selection</strong> CPU can run Fast and Fine on its own. NVIDIA requires compatibility with the CUDA 12.4 runtime. Hybrid is a separate option for supported Fine tasks. Select it explicitly and check that resources and the recipe are compatible.</p>
+          <p><strong>Automatic selection.</strong> Auto prefers an eligible NVIDIA GPU. If memory is low, wait for resources to become available or select CPU when prompted.</p>
+          <p><strong>Manual selection.</strong> CPU and NVIDIA both support Fast and Fine. For Fine, you can also select Hybrid to fit and render on the GPU and finish on the CPU. Replaying an existing recipe requires a compatible backend.</p>
         </div>
 
-        <details class="timing-detail">
-          <summary>See a CPU/GPU timing comparison</summary>
-          <p>Development test on the same 24-megapixel photograph using an i5-12600K (4 threads) and an RTX 3070 Ti (8 GB).</p>
+        <details class="timing-detail" id="timings" open>
+          <summary>About 33 seconds for Fast, including export</summary>
+          <p>We tested the optimized development build on an RTX 3070 Ti (8 GB, driver 621.47). Each mode ran three times on the same 4160 × 6240 16-bit TIFF and PNG reference. The medians below include full-resolution TIFF export at 72% strength.</p>
           <div class="timings">
             <table>
-              <thead><tr><th scope="col">Operation</th><th scope="col">CPU</th><th scope="col">GPU</th></tr></thead>
-              <tbody><tr><th scope="row">First Fast match</th><td>9 min 36 sec</td><td>1 min 10 sec</td></tr><tr><th scope="row">Fast + Fine</th><td>24 min 05 sec</td><td>2 min 43 sec</td></tr></tbody>
+              <thead><tr><th scope="col">Edition</th><th scope="col">Fast</th><th scope="col">Fine</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Standard</th><td>33.19 s</td><td>79.74 s</td></tr>
+                <tr><th scope="row">Compatibility</th><td>33.41 s</td><td>68.85 s</td></tr>
+              </tbody>
             </table>
           </div>
-          <p>Timings include preview, JPEG export, and reading back the exported image. The second row totals both stages. Actual times depend on the photo and hardware.</p>
+          <p>In a separate run with the release builds, Fast took 34.16 s on Standard and 38.11 s on Compatibility. Timing starts at compute session launch and ends at export. It excludes queue time, project creation and separate device planning. Storage, caching and background load affect results. <a href="https://github.com/PixelCraft2026/GradeMirror/blob/v0.1.2/README.md#gpu-timings">Full timing details ↗</a></p>
         </details>
 
         <div class="gm-compat" id="compatibility">
@@ -422,30 +425,47 @@
     <section class="gm-section downloads" id="download" aria-labelledby="download-title">
       <div class="shell">
         <header class="gm-heading">
-          <div><p class="gm-kicker">GradeMirror v0.1.1 · Windows x64 portable build</p><h2 id="download-title">Download GradeMirror.</h2></div>
-          <p>Choose either the CPU or GPU build. Extract it, then double-click <code>GradeMirror.exe</code> in the program folder. The required runtimes are included.</p>
+          <div><p class="gm-kicker">GradeMirror v0.1.2 · Windows x64 portable</p><h2 id="download-title">Download GradeMirror.</h2></div>
+          <p>Choose one edition. For either GPU edition, extract both ZIPs in the same column into one new parent folder. CPU needs one ZIP. Open the extracted folder and double-click <code>GradeMirror.exe</code>. Keep different editions and older versions in separate folders.</p>
         </header>
+        <p class="download-terms">Before downloading, read and accept the <a href="https://github.com/PixelCraft2026/GradeMirror/blob/v0.1.2/docs/MSVC-RECIPIENT-TERMS.en.md">Microsoft runtime terms</a>. Both parts of each GPU edition also require acceptance of the <a href="https://github.com/PixelCraft2026/GradeMirror/blob/v0.1.2/docs/NVIDIA-RECIPIENT-TERMS.en.md">NVIDIA terms</a>.</p>
         <div class="download-grid">
           <article class="download-card">
-            <h3>CPU build</h3>
-            <p>Choose this build if you have a <strong>GeForce RTX 50 Series</strong> GPU or lack a compatible NVIDIA GPU. Extract the ZIP completely, then open the <code>GradeMirror-CPU</code>  folder.</p>
+            <div class="edition-runtime">NVIDIA · CUDA 13.0</div>
+            <h3>Standard</h3>
+            <div class="edition-driver">Driver 580.00 or later</div>
+            <p>For RTX 50 series cards and compatible RTX 20, 30, 40 and GTX 16 series GPUs.</p>
             <div class="download-actions">
-              <a class="button button-dark" href="https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Windows-CPU.zip">Download CPU build <span>361 MB</span></a>
+              <a class="button button-dark" href="https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.2/GradeMirror-0.1.2-Windows-Standard-1.zip" aria-label="Standard · Download part 1 · 1.21 GiB">Download part 1 <span>1.21 GiB</span></a>
+              <a class="button button-dark" href="https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.2/GradeMirror-0.1.2-Windows-Standard-2.zip" aria-label="Standard · Download part 2 · 995 MiB">Download part 2 <span>995 MiB</span></a>
             </div>
           </article>
           <article class="download-card">
-            <h3>NVIDIA GPU build</h3>
-            <p>For compatible NVIDIA hardware and drivers, especially if you work with large images or use Fine mode. Extract both ZIPs to the same destination, then open the shared <code>GradeMirror-GPU</code>  folder.</p>
+            <div class="edition-runtime">NVIDIA · CUDA 12.4</div>
+            <h3>Compatibility</h3>
+            <div class="edition-driver">Driver 551.61 or later</div>
+            <p>For GTX 10 cards, older supported drivers or CUDA 12.4 recipes. Choose Standard for RTX 50.</p>
             <div class="download-actions">
-              <a class="button button-dark" href="https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Windows-GPU-1.zip">Download GPU part 1 <span>1.36 GB</span></a>
-              <a class="button button-dark" href="https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Windows-GPU-2.zip">Download GPU part 2 <span>1.35 GB</span></a>
+              <a class="button button-dark" href="https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.2/GradeMirror-0.1.2-Windows-Compatibility-1.zip" aria-label="Compatibility · Download part 1 · 1.30 GiB">Download part 1 <span>1.30 GiB</span></a>
+              <a class="button button-dark" href="https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.2/GradeMirror-0.1.2-Windows-Compatibility-2.zip" aria-label="Compatibility · Download part 2 · 1.36 GiB">Download part 2 <span>1.36 GiB</span></a>
+            </div>
+          </article>
+          <article class="download-card">
+            <div class="edition-runtime">CPU only</div>
+            <h3>CPU</h3>
+            <div class="edition-driver">No GPU driver required</div>
+            <p>For computers without a compatible NVIDIA GPU. Fast and Fine both work offline on CPU.</p>
+            <div class="download-actions">
+              <a class="button button-dark" href="https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.2/GradeMirror-0.1.2-Windows-CPU.zip" aria-label="CPU · Download CPU · 361 MiB">Download CPU <span>361 MiB</span></a>
             </div>
           </article>
         </div>
+        <p class="edition-note">Both GPU editions were tested on an RTX 3070 Ti. Testing on RTX 50 and GTX 10 cards and at the minimum driver versions is pending.</p>
         <nav class="download-links" aria-label="Download documentation">
-          <a href="https://github.com/PixelCraft2026/GradeMirror/blob/main/docs/DOWNLOAD.en.md">Extraction guide and component terms ↗</a>
-          <a href="https://github.com/PixelCraft2026/GradeMirror/releases/tag/v0.1.1">Release notes and file checksums ↗</a>
-          <a href="https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Source-and-ThirdParty.zip">Download source and third-party materials <span>156 MB</span></a>
+          <a href="https://github.com/PixelCraft2026/GradeMirror/blob/v0.1.2/docs/DOWNLOAD.en.md">Installation and upgrades ↗</a>
+          <a href="https://github.com/PixelCraft2026/GradeMirror/releases/tag/v0.1.2">Release notes ↗</a>
+          <a href="https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.2/SHA256SUMS.txt">SHA-256 checksums ↗</a>
+          <a href="https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.2/GradeMirror-0.1.2-Source-and-ThirdParty.zip">Source and third-party materials <span>168 MiB</span></a>
         </nav>
       </div>
     </section>

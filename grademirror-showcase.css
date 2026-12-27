@@ -204,13 +204,28 @@ summary { cursor: pointer; font-weight: 650; }
 .timing-detail tbody th { font-weight: 500; }
 .gm-skill-note a { margin-inline-start: 1em; display: inline-block; }
 .downloads { background: var(--porcelain); }
-.download-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 17px; }
-.download-card { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; padding: clamp(19px, 3.3vw, 42px); background: #f0f1f4; border: 1px solid #e3e4e8; border-radius: clamp(15px, 2vw, 25px); }
-.download-card:nth-child(2) { background: #f7eee8; border-color: #eee0d5; }
-.download-card h3 { font: 750 clamp(25px, 3vw, 40px)/1.19 var(--latin); letter-spacing: -.045em; }
+.download-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 17px; }
+.showcase-page .downloads .gm-heading { margin-bottom: 15px; }
+.download-terms, .edition-note { font-size: .92rem; color: var(--muted); }
+.download-terms { margin-bottom: 25px; }
+.edition-note { margin-top: 18px; }
+.download-terms a, .timing-detail a { color: var(--copper); text-decoration: underline; text-underline-offset: .2em; }
+.edition-runtime { color: var(--muted); font: 650 .81rem/1.5 var(--latin); margin-bottom: 8px; }
+.edition-driver { font: 650 .93rem/1.5 var(--latin); margin-top: 12px; }
+.timings td { font-variant-numeric: tabular-nums; }
+.timings td:nth-child(2) { font-weight: 700; }
+#timings { scroll-margin-top: 5rem; }
+.download-card { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; padding: clamp(19px, 2.2vw, 32px); background: #f0f1f4; border: 1px solid #e3e4e8; border-radius: clamp(15px, 2vw, 25px); }
+.download-card:first-child { background: #f7eee8; border-color: #eee0d5; }
+.download-card h3 { font: 750 clamp(24px, 2.65vw, 36px)/1.19 var(--latin); letter-spacing: -.045em; }
 .download-card p { color: var(--muted); margin: 11px 0 22px; }
 .download-card code { overflow-wrap: anywhere; }
-.download-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
+.download-actions { display: grid; width: 100%; gap: 9px; margin-top: auto; }
+.download-actions .button { justify-content: space-between; flex-wrap: wrap; gap: 3px 8px; padding-inline: 16px; }
+@media (max-width: 900px) {
+  .download-grid { grid-template-columns: minmax(0,1fr); }
+  .download-actions { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+}
 .button-dark { background: #202835; color: #fff; }
 .showcase-page .button-dark:hover { background: #39465b; color: #fff; }
 .download-actions span { color: #cbd6e5; font: 600 .74rem var(--latin); }

@@ -9,7 +9,7 @@
   <title>GradeMirror｜把调色效果镜像回原片</title>
   <link rel="icon" href="assets/grademirror-icon.png" type="image/png">
   <link rel="stylesheet" href="grademirror.css">
-  <link rel="stylesheet" href="grademirror-showcase.css?rev=5">
+  <link rel="stylesheet" href="grademirror-showcase.css?rev=6">
   <script src="grademirror.js?rev=3" defer></script>
   <script src="grademirror-showcase.js?rev=2" defer></script>
   <link rel="stylesheet" href="pages.css">
@@ -342,20 +342,23 @@
           <p>精细路线还包括局部系数求解与编解码，这些环节也需要主机参与。图中展示的是主要计算阶段。</p>
         </div>
         <div class="gm-compute-notes">
-          <p><strong>CPU 版与 GPU 版</strong> 都可以本地运行。CPU 版适合没有兼容 NVIDIA 显卡的机器。常做大图或精细仿色，有兼容显卡可优先考虑 GPU 版。Auto 优先选择通过检查的 NVIDIA 路线，资源不足时按提示复查或选择可用的 CPU 路线。</p>
-          <p><strong>显式选路</strong> CPU 可独立完成快速与精细。NVIDIA 需与 CUDA 12.4 运行时兼容。Hybrid 是受支持精细任务的单独路线，需显式选择并通过资源与配方检查。</p>
+          <p><strong>自动选择</strong> 程序优先使用通过设备与资源检查的 NVIDIA 显卡。资源不足时，可以等显存释放后重试，也可按提示选用 CPU。</p>
+          <p><strong>手动选择</strong> CPU 和 NVIDIA 都能运行快速和精细模式。精细模式还可以选择 Hybrid，由显卡拟合与渲染，CPU 完成精细后处理。旧配方需要匹配原有的计算路线。</p>
         </div>
 
-        <details class="timing-detail">
-          <summary>查看一次 CPU／GPU 同机计时</summary>
-          <p>同一张 2400 万像素照片的开发测试，i5‑12600K（4 线程）与 RTX 3070 Ti（8 GB）。</p>
+        <details class="timing-detail" id="timings" open>
+          <summary>快速仿色到导出，约 33 秒</summary>
+          <p>优化后的开发版在 RTX 3070 Ti（8 GB，驱动 621.47）上测试。用同一张 4160 × 6240 的 16 位 TIFF 和一张 PNG 参考图，按 72% 强度原尺寸导出。下表是每个模式独立运行 3 轮的中位数。</p>
           <div class="timings">
             <table>
-              <thead><tr><th scope="col">操作</th><th scope="col">CPU</th><th scope="col">GPU</th></tr></thead>
-              <tbody><tr><th scope="row">首次快速</th><td>9 分 36 秒</td><td>1 分 10 秒</td></tr><tr><th scope="row">快速＋精细</th><td>24 分 05 秒</td><td>2 分 43 秒</td></tr></tbody>
+              <thead><tr><th scope="col">GPU 版</th><th scope="col">快速</th><th scope="col">精细</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">标准版</th><td>33.19 秒</td><td>79.74 秒</td></tr>
+                <tr><th scope="row">兼容版</th><td>33.41 秒</td><td>68.85 秒</td></tr>
+              </tbody>
             </table>
           </div>
-          <p>包含预览、JPEG 导出和读回。第二行为两步合计，实际耗时随配置与照片变化。</p>
+          <p>发布包另测一轮，标准版快速 34.16 秒，兼容版快速 38.11 秒。计时从启动计算会话到文件写完，不含排队、建工程和设备规划。磁盘、缓存和后台负载会影响耗时。 <a href="https://github.com/PixelCraft2026/GradeMirror/blob/v0.1.2/README.zh-CN.md#gpu-实测用时">完整计时说明 ↗</a></p>
         </details>
 
         <div class="gm-compat" id="compatibility">
@@ -422,30 +425,47 @@
     <section class="gm-section downloads" id="download" aria-labelledby="download-title">
       <div class="shell">
         <header class="gm-heading">
-          <div><p class="gm-kicker">GradeMirror v0.1.1 · Windows x64 便携版</p><h2 id="download-title">下载 GradeMirror。</h2></div>
-          <p>CPU 版和 GPU 版任选一套。解压后双击程序目录里的 <code>GradeMirror.exe</code>，所需的运行库已随包提供。</p>
+          <div><p class="gm-kicker">GradeMirror v0.1.2 · Windows x64 便携版</p><h2 id="download-title">下载 GradeMirror。</h2></div>
+          <p>只选一版。GPU 版需下载同一栏的两个 ZIP，分别解压到同一个新的空上级目录。CPU 版只需一个 ZIP。打开解压后的程序文件夹，双击 <code>GradeMirror.exe</code>。请将不同版型和旧版本分开存放。</p>
         </header>
+        <p class="download-terms">下载前请阅读并同意 <a href="https://github.com/PixelCraft2026/GradeMirror/blob/v0.1.2/docs/MSVC-RECIPIENT-TERMS.md">Microsoft 运行组件约定</a>。下载 GPU 版任一分包，还须阅读并同意 <a href="https://github.com/PixelCraft2026/GradeMirror/blob/v0.1.2/docs/NVIDIA-RECIPIENT-TERMS.md">NVIDIA 组件约定</a>。</p>
         <div class="download-grid">
           <article class="download-card">
-            <h3>CPU 版</h3>
-            <p>没有兼容的 NVIDIA 显卡，或使用 <strong>GeForce RTX 50 系列</strong>，请选择 CPU 版。完整解压一个 ZIP 后，打开 <code>GradeMirror-CPU</code> 文件夹。</p>
+            <div class="edition-runtime">NVIDIA · CUDA 13.0</div>
+            <h3>标准版</h3>
+            <div class="edition-driver">最低驱动 580.00</div>
+            <p>面向 RTX 50 系列，也适用于符合条件的 RTX 20、30、40 系列与 GTX 16 系列。</p>
             <div class="download-actions">
-              <a class="button button-dark" href="https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Windows-CPU.zip">下载 CPU 版 <span>361 MB</span></a>
+              <a class="button button-dark" href="https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.2/GradeMirror-0.1.2-Windows-Standard-1.zip" aria-label="标准版 · 下载第 1 包 · 1.21 GiB">下载第 1 包 <span>1.21 GiB</span></a>
+              <a class="button button-dark" href="https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.2/GradeMirror-0.1.2-Windows-Standard-2.zip" aria-label="标准版 · 下载第 2 包 · 995 MiB">下载第 2 包 <span>995 MiB</span></a>
             </div>
           </article>
           <article class="download-card">
-            <h3>NVIDIA GPU 版</h3>
-            <p>适合有兼容 NVIDIA 显卡和驱动、常处理大图或使用精细模式的用户。下载两个 ZIP，分别解压到同一目标目录，再进入共同的 <code>GradeMirror-GPU</code> 文件夹。</p>
+            <div class="edition-runtime">NVIDIA · CUDA 12.4</div>
+            <h3>兼容版</h3>
+            <div class="edition-driver">最低驱动 551.61</div>
+            <p>适用于 GTX 10 系列、较旧驱动或旧 CUDA 12.4 配方。RTX 50 系列请选标准版。</p>
             <div class="download-actions">
-              <a class="button button-dark" href="https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Windows-GPU-1.zip">下载 GPU 第 1 包 <span>1.36 GB</span></a>
-              <a class="button button-dark" href="https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Windows-GPU-2.zip">下载 GPU 第 2 包 <span>1.35 GB</span></a>
+              <a class="button button-dark" href="https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.2/GradeMirror-0.1.2-Windows-Compatibility-1.zip" aria-label="兼容版 · 下载第 1 包 · 1.30 GiB">下载第 1 包 <span>1.30 GiB</span></a>
+              <a class="button button-dark" href="https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.2/GradeMirror-0.1.2-Windows-Compatibility-2.zip" aria-label="兼容版 · 下载第 2 包 · 1.36 GiB">下载第 2 包 <span>1.36 GiB</span></a>
+            </div>
+          </article>
+          <article class="download-card">
+            <div class="edition-runtime">仅用处理器</div>
+            <h3>CPU 版</h3>
+            <div class="edition-driver">无需显卡驱动</div>
+            <p>适用于没有兼容 NVIDIA 显卡的电脑。可离线使用快速和精细模式。</p>
+            <div class="download-actions">
+              <a class="button button-dark" href="https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.2/GradeMirror-0.1.2-Windows-CPU.zip" aria-label="CPU 版 · 下载 CPU 版 · 361 MiB">下载 CPU 版 <span>361 MiB</span></a>
             </div>
           </article>
         </div>
+        <p class="edition-note">两套 GPU 版均在 RTX 3070 Ti 上实测。RTX 50、GTX 10 和最低驱动版本仍待真机验证。</p>
         <nav class="download-links" aria-label="下载相关说明">
-          <a href="https://github.com/PixelCraft2026/GradeMirror/blob/main/docs/DOWNLOAD.md">解压步骤与组件条款 ↗</a>
-          <a href="https://github.com/PixelCraft2026/GradeMirror/releases/tag/v0.1.1">发行说明与文件校验 ↗</a>
-          <a href="https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.1/GradeMirror-0.1.1-Source-and-ThirdParty.zip">下载源码与第三方材料 <span>156 MB</span></a>
+          <a href="https://github.com/PixelCraft2026/GradeMirror/blob/v0.1.2/docs/DOWNLOAD.md">解压与升级指南 ↗</a>
+          <a href="https://github.com/PixelCraft2026/GradeMirror/releases/tag/v0.1.2">发布说明 ↗</a>
+          <a href="https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.2/SHA256SUMS.txt">SHA-256 校验表 ↗</a>
+          <a href="https://github.com/PixelCraft2026/GradeMirror/releases/download/v0.1.2/GradeMirror-0.1.2-Source-and-ThirdParty.zip">源码与第三方材料 <span>168 MiB</span></a>
         </nav>
       </div>
     </section>
