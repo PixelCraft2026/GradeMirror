@@ -54,7 +54,9 @@ Switch between the original and the draft to check that the ridgeline, prominent
 
 ## What’s new in v0.1.2
 
-**Both GPU editions took about 33 seconds to match and export a 26 MP, 16-bit TIFF in Fast mode.** That’s the median in development tests on an RTX 3070 Ti. [See the test setup and release timings](#gpu-timings)
+**GPU Fast mode took about half the time reported for the previous version.** On an RTX 3070 Ti, [v0.1.1 recorded about 70 seconds](https://github.com/PixelCraft2026/GradeMirror/blob/v0.1.1/README.md#choosing-cpu-or-gpu). In v0.1.2, both Standard and Compatibility took about 33 seconds from compute session startup through export (median of three runs each).
+
+The development tests differed, so the comparison is approximate. The earlier test used a 24 MP photo for one run and included previews and JPEG export. The new tests used a 26 MP, 16-bit TIFF and included full-resolution TIFF export but no separate UI previews. [See the test setup and release timings](#gpu-timings)
 
 - **Shorter waits.** When memory permits, GPU processing and preview start in parallel. The training loop does less repeated work, and TIFF export uses fewer reads and writes. Fast still trains for 1,000 steps and checks the exported file.
 - **More GPU options.** Standard includes CUDA 13.0 kernels for the RTX 50 series. Compatibility keeps CUDA 12.4 for GTX 10 cards and older GPU recipes.
